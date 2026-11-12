@@ -1,15 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
-
-import { Plus, Search, RefreshCw } from "lucide-react";
-
+import { Plus, Search, RefreshCw, Loader2 } from "lucide-react";
 import { getStudents, deleteStudent } from "../services/StudentService";
-
 import StudentTable from "../Components/StudentTable";
 import Pagination from "../Components/Pagination";
 
 function StudentList() {
   const [students, setStudents] = useState([]);
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
   const [page, setPage] = useState(0);
@@ -20,23 +18,54 @@ function StudentList() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [isWakingUp, setIsWakingUp] = useState(false);
+
+  // Debounce search input by 350ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchInput);
+      setPage(0);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   const fetchStudents = async () => {
+    let wakeTimer = null;
     try {
       setLoading(true);
       setError("");
+      setIsWakingUp(false);
+
+      // If network call takes longer than 3 seconds, show friendly wake-up message
+      wakeTimer = setTimeout(() => {
+        setIsWakingUp(true);
+      }, 3000);
 
       const response = await getStudents(page, size, search);
 
-      setStudents(response.data.content);
-      setTotalPages(response.data.totalPages);
-      setTotalElements(response.data.totalElements);
+      setStudents(response.data?.content || []);
+      setTotalPages(response.data?.totalPages || 0);
+      setTotalElements(response.data?.totalElements || 0);
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        "Unable to fetch student records."
-      );
+      console.error("Fetch students error:", err);
+      if (err.code === "ECONNABORTED") {
+        setError(
+          "Request timed out. The server might still be waking up. Please retry."
+        );
+      } else if (!err.response || err.message === "Network Error") {
+        setError(
+          "Cannot connect to the backend server. If the server is on Render free tier, it may be waking up from sleep. Please wait a moment and click Retry."
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+          "Unable to fetch student records. Please check the backend."
+        );
+      }
     } finally {
+      if (wakeTimer) clearTimeout(wakeTimer);
+      setIsWakingUp(false);
       setLoading(false);
     }
   };
@@ -44,11 +73,6 @@ function StudentList() {
   useEffect(() => {
     fetchStudents();
   }, [page, search]);
-
-  const handleSearch = (value) => {
-    setSearch(value);
-    setPage(0);
-  };
 
   const handleDelete = async (id) => {
     const confirmDelete = window.confirm(
@@ -59,8 +83,10 @@ function StudentList() {
 
     try {
       await deleteStudent(id);
+      setNotice("Student deleted successfully!");
+      setTimeout(() => setNotice(""), 4000);
 
-      // Refresh the current page after deletion.
+      // Refresh the page
       if (students.length === 1 && page > 0) {
         setPage((previousPage) => previousPage - 1);
       } else {
@@ -69,7 +95,7 @@ function StudentList() {
     } catch (err) {
       alert(
         err.response?.data?.message ||
-        "Unable to delete student."
+        "Unable to delete student. Please try again."
       );
     }
   };
@@ -88,11 +114,24 @@ function StudentList() {
         </Link>
       </div>
 
+      {notice && (
+        <div style={{
+          background: "#ecfdf5",
+          color: "#065f46",
+          padding: "12px 16px",
+          borderRadius: "8px",
+          marginBottom: "16px",
+          fontWeight: 500
+        }}>
+          {notice}
+        </div>
+      )}
+
       <div className="table-card">
         <div className="table-toolbar">
           <div>
             <h3>Student Records</h3>
-            <p>{totalElements} students found</p>
+            <p>{totalElements} student{totalElements === 1 ? "" : "s"} found</p>
           </div>
 
           <div className="search-box">
@@ -101,14 +140,22 @@ function StudentList() {
             <input
               type="text"
               placeholder="Search name or email..."
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
             />
           </div>
         </div>
 
         {loading ? (
-          <div className="message">Loading students...</div>
+          <div className="message" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+            <Loader2 className="spin" size={24} style={{ animation: "spin 1s linear infinite" }} />
+            <span>Loading students...</span>
+            {isWakingUp && (
+              <small style={{ color: "#d97706", maxWidth: "450px" }}>
+                Connecting to server... On Render free tier, the backend spins down when inactive and can take up to 60 seconds to wake up.
+              </small>
+            )}
+          </div>
         ) : error ? (
           <div className="error-message">
             {error}

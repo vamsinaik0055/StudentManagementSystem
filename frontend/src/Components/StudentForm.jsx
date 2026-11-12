@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-
-import { ArrowLeft, Save } from "lucide-react";
+import { ArrowLeft, Save, Loader2 } from "lucide-react";
 
 import {
   addStudent,
@@ -29,24 +28,32 @@ function StudentForm() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [isWakingUp, setIsWakingUp] = useState(false);
 
   useEffect(() => {
     if (!isEdit) return;
 
+    let wakeTimer = null;
     const fetchStudent = async () => {
       try {
+        setLoading(true);
+        wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
+
         const response = await getStudentById(id);
         setForm({
           ...initialForm,
           ...response.data,
-          age: response.data.age ?? "",
+          age: response.data.age !== null && response.data.age !== undefined ? response.data.age : "",
         });
       } catch (err) {
+        console.error("Error loading student:", err);
         setError(
           err.response?.data?.message ||
-          "Unable to load student details."
+          "Unable to load student details. Server may be warming up."
         );
       } finally {
+        if (wakeTimer) clearTimeout(wakeTimer);
+        setIsWakingUp(false);
         setLoading(false);
       }
     };
@@ -67,36 +74,72 @@ function StudentForm() {
     e.preventDefault();
     setError("");
 
-    const student = {
-      ...form,
-      age: Number(form.age),
+    // Form validation
+    if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim()) {
+      setError("First Name, Last Name, and Email are required.");
+      return;
+    }
+
+    const trimmedAge = form.age !== "" && form.age !== null && !isNaN(Number(form.age))
+      ? Number(form.age)
+      : null;
+
+    const studentPayload = {
+      firstName: form.firstName.trim(),
+      lastName: form.lastName.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      course: form.course.trim(),
+      department: form.department,
+      age: trimmedAge,
     };
 
+    let wakeTimer = null;
     try {
       setSaving(true);
+      wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
 
       if (isEdit) {
-        await updateStudent(id, student);
-        alert("Student updated successfully!");
+        await updateStudent(id, studentPayload);
       } else {
-        await addStudent(student);
-        alert("Student added successfully!");
+        await addStudent(studentPayload);
       }
 
       navigate("/students");
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        "Something went wrong. Please check your details."
-      );
+      console.error("Save student error:", err);
+      if (err.code === "ECONNABORTED") {
+        setError("Request timed out. Please try again.");
+      } else if (!err.response || err.message === "Network Error") {
+        setError(
+          "Cannot reach backend server. If using Render free tier, the server may be waking up (takes ~60s). Please wait a moment and try again."
+        );
+      } else {
+        setError(
+          err.response?.data?.message ||
+          err.response?.data?.error ||
+          "Failed to save student. Please check your inputs and try again."
+        );
+      }
     } finally {
+      if (wakeTimer) clearTimeout(wakeTimer);
+      setIsWakingUp(false);
       setSaving(false);
     }
   };
 
   if (loading) {
-    return <div className="message">Loading student details...</div>;
+    return (
+      <div className="message" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+        <Loader2 size={24} style={{ animation: "spin 1s linear infinite" }} />
+        <span>Loading student details...</span>
+        {isWakingUp && (
+          <small style={{ color: "#d97706" }}>
+            Backend server may be waking up from sleep mode...
+          </small>
+        )}
+      </div>
+    );
   }
 
   return (
@@ -221,12 +264,17 @@ function StudentForm() {
               className="primary-btn"
               disabled={saving}
             >
-              <Save size={18} />
-              {saving
-                ? "Saving..."
-                : isEdit
-                ? "Update Student"
-                : "Save Student"}
+              {saving ? (
+                <>
+                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                  {isWakingUp ? "Waking up server..." : "Saving..."}
+                </>
+              ) : (
+                <>
+                  <Save size={18} />
+                  {isEdit ? "Update Student" : "Save Student"}
+                </>
+              )}
             </button>
           </div>
         </form>

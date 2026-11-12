@@ -1,30 +1,46 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-
 import {
   Users,
   UserPlus,
   BookOpen,
   ArrowRight,
+  RefreshCw,
+  Loader2,
 } from "lucide-react";
-
 import { getStudents } from "../services/StudentService";
 
 function Dashboard() {
   const [totalStudents, setTotalStudents] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [isWakingUp, setIsWakingUp] = useState(false);
 
-  useEffect(() => {
-    getStudents(0, 5)
+  const fetchStats = () => {
+    let wakeTimer = null;
+    setLoading(true);
+    setError("");
+    setIsWakingUp(false);
+
+    wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
+
+    getStudents(0, 1)
       .then((response) => {
-        setTotalStudents(response.data.totalElements);
+        setTotalStudents(response.data?.totalElements ?? 0);
       })
-      .catch((error) => {
-        console.error("Error fetching students:", error);
+      .catch((err) => {
+        console.error("Error fetching students:", err);
+        setError("Backend is unreachable or warming up.");
       })
       .finally(() => {
+        if (wakeTimer) clearTimeout(wakeTimer);
+        setIsWakingUp(false);
         setLoading(false);
       });
+  };
+
+  useEffect(() => {
+    fetchStats();
   }, []);
 
   return (
@@ -36,6 +52,15 @@ function Dashboard() {
         </div>
       </div>
 
+      {error && (
+        <div className="error-message" style={{ margin: "0 0 20px 0" }}>
+          <span>{error}</span>
+          <button onClick={fetchStats} className="retry-btn">
+            <RefreshCw size={15} /> Retry
+          </button>
+        </div>
+      )}
+
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-icon blue">
@@ -44,7 +69,16 @@ function Dashboard() {
 
           <div>
             <p>Total Students</p>
-            <h2>{loading ? "..." : totalStudents}</h2>
+            <h2>
+              {loading ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "18px" }}>
+                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                  {isWakingUp ? "Waking up..." : "..."}
+                </span>
+              ) : (
+                totalStudents
+              )}
+            </h2>
           </div>
         </div>
 
@@ -55,7 +89,16 @@ function Dashboard() {
 
           <div>
             <p>Student Records</p>
-            <h2>{loading ? "..." : totalStudents}</h2>
+            <h2>
+              {loading ? (
+                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "18px" }}>
+                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                  {isWakingUp ? "Waking up..." : "..."}
+                </span>
+              ) : (
+                totalStudents
+              )}
+            </h2>
           </div>
         </div>
       </div>

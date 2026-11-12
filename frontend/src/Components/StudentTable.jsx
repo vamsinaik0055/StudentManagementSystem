@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom";
-
 import { Pencil, Trash2 } from "lucide-react";
 
-function StudentTable({ students, onDelete }) {
-  if (students.length === 0) {
+function StudentTable({ students = [], onDelete }) {
+  const list = Array.isArray(students) ? students : [];
+
+  if (list.length === 0) {
     return (
       <div className="empty-state">
         <h3>No students found</h3>
@@ -33,7 +34,7 @@ function StudentTable({ students, onDelete }) {
         </thead>
 
         <tbody>
-          {students.map((student) => (
+          {list.map((student) => (
             <tr key={student.id}>
               <td>{student.id}</td>
 
@@ -45,17 +46,21 @@ function StudentTable({ students, onDelete }) {
 
               <td>{student.email}</td>
 
-              <td>{student.phone}</td>
+              <td>{student.phone || "—"}</td>
 
-              <td>{student.course}</td>
+              <td>{student.course || "—"}</td>
 
               <td>
-                <span className="department-badge">
-                  {student.department}
-                </span>
+                {student.department ? (
+                  <span className="department-badge">
+                    {student.department}
+                  </span>
+                ) : (
+                  "—"
+                )}
               </td>
 
-              <td>{student.age}</td>
+              <td>{student.age ?? "—"}</td>
 
               <td>
                 <div className="action-buttons">

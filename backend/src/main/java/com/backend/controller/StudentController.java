@@ -11,7 +11,17 @@ import org.springframework.data.domain.Page;
 
 @RestController
 @RequestMapping("/api/students")
-@CrossOrigin(origins = "${app.cors.allowed-origin}")
+@CrossOrigin(
+    origins = "*",
+    allowedHeaders = "*",
+    methods = {
+        RequestMethod.GET,
+        RequestMethod.POST,
+        RequestMethod.PUT,
+        RequestMethod.DELETE,
+        RequestMethod.OPTIONS
+    }
+)
 public class StudentController {
 
     @Autowired
