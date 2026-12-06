@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Save, Loader2 } from "lucide-react";
+import { ArrowLeft, Save, Loader2, RefreshCw } from "lucide-react";
 
 import {
   addStudent,
   getStudentById,
   updateStudent,
+  getFriendlyErrorMessage,
 } from "../services/StudentService";
 
 const initialForm = {
@@ -18,6 +19,8 @@ const initialForm = {
   age: "",
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function StudentForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -26,40 +29,68 @@ function StudentForm() {
 
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(isEdit);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [isWakingUp, setIsWakingUp] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     if (!isEdit) return;
 
-    let wakeTimer = null;
-    const fetchStudent = async () => {
-      try {
-        setLoading(true);
-        wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
+    const controller = new AbortController();
+    let active = true;
 
-        const response = await getStudentById(id);
+    const wakeTimer = setTimeout(() => {
+      if (active) setIsWakingUp(true);
+    }, 3000);
+
+    getStudentById(id, controller.signal)
+      .then((response) => {
+        if (!active) return;
         setForm({
           ...initialForm,
           ...response.data,
-          age: response.data.age !== null && response.data.age !== undefined ? response.data.age : "",
+          phone: response.data.phone ?? "",
+          course: response.data.course ?? "",
+          department: response.data.department ?? "",
+          age:
+            response.data.age !== null && response.data.age !== undefined
+              ? String(response.data.age)
+              : "",
         });
-      } catch (err) {
+        setLoadError("");
+      })
+      .catch((err) => {
+        if (!active || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
         console.error("Error loading student:", err);
-        setError(
-          err.response?.data?.message ||
-          "Unable to load student details. Server may be warming up."
+        setLoadError(
+          getFriendlyErrorMessage(err, "Unable to load student details.")
         );
-      } finally {
-        if (wakeTimer) clearTimeout(wakeTimer);
-        setIsWakingUp(false);
-        setLoading(false);
-      }
-    };
+      })
+      .finally(() => {
+        clearTimeout(wakeTimer);
+        if (active) {
+          setIsWakingUp(false);
+          setLoading(false);
+        }
+      });
 
-    fetchStudent();
-  }, [id, isEdit]);
+    return () => {
+      active = false;
+      clearTimeout(wakeTimer);
+      controller.abort();
+    };
+  }, [id, isEdit, retryCount]);
+
+  const handleRetryLoad = () => {
+    setLoading(true);
+    setLoadError("");
+    setIsWakingUp(false);
+    setRetryCount((prev) => prev + 1);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -74,53 +105,65 @@ function StudentForm() {
     e.preventDefault();
     setError("");
 
-    // Form validation
-    if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim()) {
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    const email = form.email.trim();
+
+    if (!firstName || !lastName || !email) {
       setError("First Name, Last Name, and Email are required.");
       return;
     }
 
-    const trimmedAge = form.age !== "" && form.age !== null && !isNaN(Number(form.age))
-      ? Number(form.age)
-      : null;
+    if (!EMAIL_PATTERN.test(email)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+
+    let parsedAge = null;
+    if (form.age !== "" && form.age !== null && form.age !== undefined) {
+      const numericAge = Number(form.age);
+      if (!Number.isInteger(numericAge) || numericAge < 1 || numericAge > 120) {
+        setError("Age must be a whole number between 1 and 120.");
+        return;
+      }
+      parsedAge = numericAge;
+    }
 
     const studentPayload = {
-      firstName: form.firstName.trim(),
-      lastName: form.lastName.trim(),
-      email: form.email.trim(),
+      firstName,
+      lastName,
+      email,
       phone: form.phone.trim(),
       course: form.course.trim(),
       department: form.department,
-      age: trimmedAge,
+      age: parsedAge,
     };
 
     let wakeTimer = null;
     try {
       setSaving(true);
+      setIsWakingUp(false);
       wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
 
       if (isEdit) {
         await updateStudent(id, studentPayload);
+        navigate("/students", {
+          state: { notice: "Student updated successfully!" },
+        });
       } else {
         await addStudent(studentPayload);
+        navigate("/students", {
+          state: { notice: "Student added successfully!" },
+        });
       }
-
-      navigate("/students");
     } catch (err) {
       console.error("Save student error:", err);
-      if (err.code === "ECONNABORTED") {
-        setError("Request timed out. Please try again.");
-      } else if (!err.response || err.message === "Network Error") {
-        setError(
-          "Cannot reach backend server. If using Render free tier, the server may be waking up (takes ~60s). Please wait a moment and try again."
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-          err.response?.data?.error ||
+      setError(
+        getFriendlyErrorMessage(
+          err,
           "Failed to save student. Please check your inputs and try again."
-        );
-      }
+        )
+      );
     } finally {
       if (wakeTimer) clearTimeout(wakeTimer);
       setIsWakingUp(false);
@@ -130,14 +173,39 @@ function StudentForm() {
 
   if (loading) {
     return (
-      <div className="message" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-        <Loader2 size={24} style={{ animation: "spin 1s linear infinite" }} />
+      <div className="message loading-box">
+        <Loader2 size={24} className="spin" />
         <span>Loading student details...</span>
         {isWakingUp && (
-          <small style={{ color: "#d97706" }}>
+          <small className="wake-hint">
             Backend server may be waking up from sleep mode...
           </small>
         )}
+      </div>
+    );
+  }
+
+  if (isEdit && loadError) {
+    return (
+      <div>
+        <div className="page-header">
+          <div>
+            <h1>Edit Student</h1>
+            <p>Update the student information.</p>
+          </div>
+          <Link to="/students" className="secondary-btn">
+            <ArrowLeft size={18} />
+            Back
+          </Link>
+        </div>
+
+        <div className="error-message">
+          <span>{loadError}</span>
+          <button onClick={handleRetryLoad} className="retry-btn">
+            <RefreshCw size={16} />
+            Retry
+          </button>
+        </div>
       </div>
     );
   }
@@ -161,7 +229,7 @@ function StudentForm() {
       </div>
 
       <div className="form-card">
-        {error && <div className="error-message">{error}</div>}
+        {error && <div className="error-message form-error">{error}</div>}
 
         <form onSubmit={handleSubmit}>
           <div className="form-grid">
@@ -266,7 +334,7 @@ function StudentForm() {
             >
               {saving ? (
                 <>
-                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                  <Loader2 size={18} className="spin" />
                   {isWakingUp ? "Waking up server..." : "Saving..."}
                 </>
               ) : (

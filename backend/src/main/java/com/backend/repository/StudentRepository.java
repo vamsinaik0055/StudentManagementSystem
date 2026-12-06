@@ -1,4 +1,3 @@
-
 package com.backend.repository;
 
 import com.backend.entity.Student;
@@ -10,9 +9,9 @@ import org.springframework.data.domain.Pageable;
 public interface StudentRepository
         extends JpaRepository<Student, Long> {
 
-    boolean existsByEmail(String email);
+    boolean existsByEmailIgnoreCase(String email);
 
-    boolean existsByEmailAndIdNot(String email, Long id);
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
     Page<Student> findByFirstNameContainingIgnoreCaseOrLastNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
             String firstName,

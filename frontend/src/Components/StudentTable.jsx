@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 
-function StudentTable({ students = [], onDelete }) {
+function StudentTable({ students = [], onDelete, deletingId = null }) {
   const list = Array.isArray(students) ? students : [];
 
   if (list.length === 0) {
@@ -75,6 +75,7 @@ function StudentTable({ students = [], onDelete }) {
                   <button
                     className="delete-btn"
                     title="Delete student"
+                    disabled={deletingId === student.id}
                     onClick={() => onDelete(student.id)}
                   >
                     <Trash2 size={17} />

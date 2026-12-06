@@ -7,21 +7,35 @@ export const API_BASE_URL =
 
 const API = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 60000, // 60s timeout to support Render free tier cold starts
+  timeout: 90000, // 90s timeout to support Render free tier cold starts
   headers: {
     "Content-Type": "application/json",
   },
 });
 
-export const getStudents = (page = 0, size = 5, search = "") => {
+export const getFriendlyErrorMessage = (err, fallbackMessage) => {
+  if (err?.code === "ECONNABORTED") {
+    return "Request timed out. The backend server may be waking up or unreachable. Please wait a moment and retry.";
+  }
+  if (!err?.response || err?.message === "Network Error") {
+    return "Cannot connect to the backend server. Please make sure the backend service is running and reachable.";
+  }
+  return (
+    err.response?.data?.message ||
+    err.response?.data?.error ||
+    fallbackMessage
+  );
+};
+
+export const getStudents = (page = 0, size = 5, search = "", signal) => {
   const params = { page, size };
   if (search && search.trim() !== "") {
     params.search = search.trim();
   }
-  return API.get("", { params });
+  return API.get("", { params, signal });
 };
 
-export const getStudentById = (id) => API.get(`/${id}`);
+export const getStudentById = (id, signal) => API.get(`/${id}`, { signal });
 
 export const addStudent = (student) => API.post("", student);
 

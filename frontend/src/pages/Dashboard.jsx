@@ -8,40 +8,57 @@ import {
   RefreshCw,
   Loader2,
 } from "lucide-react";
-import { getStudents } from "../services/StudentService";
+import { getStudents, getFriendlyErrorMessage } from "../services/StudentService";
 
 function Dashboard() {
   const [totalStudents, setTotalStudents] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isWakingUp, setIsWakingUp] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
-  const fetchStats = () => {
-    let wakeTimer = null;
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    const wakeTimer = setTimeout(() => {
+      if (active) setIsWakingUp(true);
+    }, 3000);
+
+    getStudents(0, 1, "", controller.signal)
+      .then((response) => {
+        if (!active) return;
+        setTotalStudents(response.data?.totalElements ?? 0);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        console.error("Error fetching students:", err);
+        setError(getFriendlyErrorMessage(err, "Backend is unreachable or warming up."));
+      })
+      .finally(() => {
+        clearTimeout(wakeTimer);
+        if (active) {
+          setIsWakingUp(false);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(wakeTimer);
+      controller.abort();
+    };
+  }, [retryCount]);
+
+  const handleRetry = () => {
     setLoading(true);
     setError("");
     setIsWakingUp(false);
-
-    wakeTimer = setTimeout(() => setIsWakingUp(true), 3000);
-
-    getStudents(0, 1)
-      .then((response) => {
-        setTotalStudents(response.data?.totalElements ?? 0);
-      })
-      .catch((err) => {
-        console.error("Error fetching students:", err);
-        setError("Backend is unreachable or warming up.");
-      })
-      .finally(() => {
-        if (wakeTimer) clearTimeout(wakeTimer);
-        setIsWakingUp(false);
-        setLoading(false);
-      });
+    setRetryCount((prev) => prev + 1);
   };
-
-  useEffect(() => {
-    fetchStats();
-  }, []);
 
   return (
     <div>
@@ -53,9 +70,9 @@ function Dashboard() {
       </div>
 
       {error && (
-        <div className="error-message" style={{ margin: "0 0 20px 0" }}>
+        <div className="error-message dashboard-error">
           <span>{error}</span>
-          <button onClick={fetchStats} className="retry-btn">
+          <button onClick={handleRetry} className="retry-btn">
             <RefreshCw size={15} /> Retry
           </button>
         </div>
@@ -71,8 +88,8 @@ function Dashboard() {
             <p>Total Students</p>
             <h2>
               {loading ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "18px" }}>
-                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                <span className="inline-loader">
+                  <Loader2 size={18} className="spin" />
                   {isWakingUp ? "Waking up..." : "..."}
                 </span>
               ) : (
@@ -91,8 +108,8 @@ function Dashboard() {
             <p>Student Records</p>
             <h2>
               {loading ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "18px" }}>
-                  <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} />
+                <span className="inline-loader">
+                  <Loader2 size={18} className="spin" />
                   {isWakingUp ? "Waking up..." : "..."}
                 </span>
               ) : (

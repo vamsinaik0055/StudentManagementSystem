@@ -1,7 +1,10 @@
-
 package com.backend.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 
 @Entity
 @Table(name = "students")
@@ -11,18 +14,25 @@ public class Student {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @NotBlank(message = "First name is required")
     @Column(name = "first_name", nullable = false)
     private String firstName;
 
+    @NotBlank(message = "Last name is required")
     @Column(name = "last_name", nullable = false)
     private String lastName;
 
+    @NotBlank(message = "Email is required")
+    @Email(message = "Please enter a valid email address")
     @Column(nullable = false, unique = true)
     private String email;
 
     private String phone;
     private String course;
     private String department;
+
+    @Min(value = 1, message = "Age must be at least 1")
+    @Max(value = 120, message = "Age must be at most 120")
     private Integer age;
 
     public Student() {

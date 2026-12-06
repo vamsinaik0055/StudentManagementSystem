@@ -16,7 +16,7 @@ function Sidebar() {
         <span>Dashboard</span>
       </NavLink>
 
-      <NavLink to="/students" className="sidebar-link">
+      <NavLink to="/students" end className="sidebar-link">
         <Users size={20} />
         <span>Students</span>
       </NavLink>

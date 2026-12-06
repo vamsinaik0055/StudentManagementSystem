@@ -1,12 +1,11 @@
 package com.backend.controller;
 
-
 import com.backend.entity.Student;
 import com.backend.service.StudentService;
 
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
-
 import org.springframework.data.domain.Page;
 
 @RestController
@@ -29,7 +28,7 @@ public class StudentController {
 
     // Add student
     @PostMapping
-    public Student addStudent(@RequestBody Student student) {
+    public Student addStudent(@Valid @RequestBody Student student) {
         return studentService.addStudent(student);
     }
 
@@ -53,7 +52,7 @@ public class StudentController {
     @PutMapping("/{id}")
     public Student updateStudent(
             @PathVariable Long id,
-            @RequestBody Student student) {
+            @Valid @RequestBody Student student) {
 
         return studentService.updateStudent(id, student);
     }
@@ -61,10 +60,7 @@ public class StudentController {
     // Delete student
     @DeleteMapping("/{id}")
     public String deleteStudent(@PathVariable Long id) {
-
         studentService.deleteStudent(id);
-
         return "Student deleted successfully";
     }
 }
-

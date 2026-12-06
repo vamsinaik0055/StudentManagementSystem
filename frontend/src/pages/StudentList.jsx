@@ -1,11 +1,18 @@
-import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Search, RefreshCw, Loader2 } from "lucide-react";
-import { getStudents, deleteStudent } from "../services/StudentService";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Plus, Search, RefreshCw, Loader2, X } from "lucide-react";
+import {
+  getStudents,
+  deleteStudent,
+  getFriendlyErrorMessage,
+} from "../services/StudentService";
 import StudentTable from "../Components/StudentTable";
 import Pagination from "../Components/Pagination";
 
 function StudentList() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [students, setStudents] = useState([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -17,62 +24,102 @@ function StudentList() {
   const [totalElements, setTotalElements] = useState(0);
 
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(() => location.state?.notice || "");
   const [isWakingUp, setIsWakingUp] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Clear router location state once notice is captured so refresh doesn't re-show it
+  useEffect(() => {
+    if (location.state?.notice) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
+
+  // Auto-dismiss success banner
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // Debounce search input by 350ms
   useEffect(() => {
+    if (searchInput === search) return;
     const timer = setTimeout(() => {
-      setSearch(searchInput);
-      setPage(0);
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
-
-  const fetchStudents = async () => {
-    let wakeTimer = null;
-    try {
       setLoading(true);
       setError("");
       setIsWakingUp(false);
+      setPage(0);
+      setSearch(searchInput);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
-      // If network call takes longer than 3 seconds, show friendly wake-up message
-      wakeTimer = setTimeout(() => {
-        setIsWakingUp(true);
-      }, 3000);
+  // Fetch paginated student list
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
 
-      const response = await getStudents(page, size, search);
+    const wakeTimer = setTimeout(() => {
+      if (active) setIsWakingUp(true);
+    }, 3000);
 
-      setStudents(response.data?.content || []);
-      setTotalPages(response.data?.totalPages || 0);
-      setTotalElements(response.data?.totalElements || 0);
-    } catch (err) {
-      console.error("Fetch students error:", err);
-      if (err.code === "ECONNABORTED") {
-        setError(
-          "Request timed out. The server might still be waking up. Please retry."
-        );
-      } else if (!err.response || err.message === "Network Error") {
-        setError(
-          "Cannot connect to the backend server. If the server is on Render free tier, it may be waking up from sleep. Please wait a moment and click Retry."
-        );
-      } else {
-        setError(
-          err.response?.data?.message ||
-          "Unable to fetch student records. Please check the backend."
-        );
-      }
-    } finally {
-      if (wakeTimer) clearTimeout(wakeTimer);
-      setIsWakingUp(false);
-      setLoading(false);
-    }
+    getStudents(page, size, search, controller.signal)
+      .then((response) => {
+        if (!active) return;
+        setStudents(response.data?.content || []);
+        setTotalPages(response.data?.totalPages || 0);
+        setTotalElements(response.data?.totalElements || 0);
+        setError("");
+      })
+      .catch((err) => {
+        if (!active || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        console.error("Fetch students error:", err);
+        setError(getFriendlyErrorMessage(err, "Unable to fetch student records."));
+      })
+      .finally(() => {
+        clearTimeout(wakeTimer);
+        if (active) {
+          setIsWakingUp(false);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+      clearTimeout(wakeTimer);
+      controller.abort();
+    };
+  }, [page, size, search, refreshKey]);
+
+  const handleRefresh = () => {
+    setLoading(true);
+    setError("");
+    setIsWakingUp(false);
+    setRefreshKey((prev) => prev + 1);
   };
 
-  useEffect(() => {
-    fetchStudents();
-  }, [page, search]);
+  const handlePageChange = (newPage) => {
+    setLoading(true);
+    setError("");
+    setIsWakingUp(false);
+    setPage(newPage);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput("");
+    if (search !== "") {
+      setLoading(true);
+      setError("");
+      setIsWakingUp(false);
+      setPage(0);
+      setSearch("");
+    }
+  };
 
   const handleDelete = async (id) => {
     const confirmDelete = window.confirm(
@@ -82,21 +129,21 @@ function StudentList() {
     if (!confirmDelete) return;
 
     try {
+      setDeletingId(id);
+      setError("");
       await deleteStudent(id);
       setNotice("Student deleted successfully!");
-      setTimeout(() => setNotice(""), 4000);
 
-      // Refresh the page
+      setLoading(true);
       if (students.length === 1 && page > 0) {
         setPage((previousPage) => previousPage - 1);
       } else {
-        fetchStudents();
+        setRefreshKey((prev) => prev + 1);
       }
     } catch (err) {
-      alert(
-        err.response?.data?.message ||
-        "Unable to delete student. Please try again."
-      );
+      setError(getFriendlyErrorMessage(err, "Unable to delete student. Please try again."));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -114,24 +161,15 @@ function StudentList() {
         </Link>
       </div>
 
-      {notice && (
-        <div style={{
-          background: "#ecfdf5",
-          color: "#065f46",
-          padding: "12px 16px",
-          borderRadius: "8px",
-          marginBottom: "16px",
-          fontWeight: 500
-        }}>
-          {notice}
-        </div>
-      )}
+      {notice && <div className="success-message">{notice}</div>}
 
       <div className="table-card">
         <div className="table-toolbar">
           <div>
             <h3>Student Records</h3>
-            <p>{totalElements} student{totalElements === 1 ? "" : "s"} found</p>
+            <p>
+              {totalElements} student{totalElements === 1 ? "" : "s"} found
+            </p>
           </div>
 
           <div className="search-box">
@@ -143,23 +181,36 @@ function StudentList() {
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
+
+            {searchInput && (
+              <button
+                type="button"
+                className="clear-search-btn"
+                onClick={handleClearSearch}
+                title="Clear search"
+                aria-label="Clear search"
+              >
+                <X size={16} />
+              </button>
+            )}
           </div>
         </div>
 
         {loading ? (
-          <div className="message" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-            <Loader2 className="spin" size={24} style={{ animation: "spin 1s linear infinite" }} />
+          <div className="message loading-box">
+            <Loader2 size={24} className="spin" />
             <span>Loading students...</span>
             {isWakingUp && (
-              <small style={{ color: "#d97706", maxWidth: "450px" }}>
-                Connecting to server... On Render free tier, the backend spins down when inactive and can take up to 60 seconds to wake up.
+              <small className="wake-hint">
+                Connecting to server... On Render free tier, the backend spins
+                down when inactive and can take up to 60–90 seconds to wake up.
               </small>
             )}
           </div>
         ) : error ? (
           <div className="error-message">
-            {error}
-            <button onClick={fetchStudents} className="retry-btn">
+            <span>{error}</span>
+            <button onClick={handleRefresh} className="retry-btn">
               <RefreshCw size={16} />
               Retry
             </button>
@@ -169,12 +220,13 @@ function StudentList() {
             <StudentTable
               students={students}
               onDelete={handleDelete}
+              deletingId={deletingId}
             />
 
             <Pagination
               page={page}
               totalPages={totalPages}
-              onPageChange={setPage}
+              onPageChange={handlePageChange}
             />
           </>
         )}

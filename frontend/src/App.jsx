@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 
 import Navbar from "./Components/Navbar";
 import Sidebar from "./Components/Sidebar";
@@ -20,19 +20,10 @@ function App() {
         <main className="main-content">
           <Routes>
             <Route path="/" element={<Dashboard />} />
-
             <Route path="/students" element={<StudentList />} />
-
-            <Route
-              path="/students/new"
-              element={<StudentForm />}
-            />
-            
-
-            <Route
-              path="/students/edit/:id"
-              element={<StudentForm />}
-            />
+            <Route path="/students/new" element={<StudentForm />} />
+            <Route path="/students/edit/:id" element={<StudentForm />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
       </div>

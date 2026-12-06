@@ -1,6 +1,5 @@
 package com.backend.service;
 
-
 import com.backend.entity.Student;
 import com.backend.repository.StudentRepository;
 
@@ -21,10 +20,41 @@ public class StudentServiceImpl implements StudentService {
     @Autowired
     private StudentRepository studentRepository;
 
+    private String trimOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String trimOrEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private void normalizeAndValidate(Student student) {
+        if (student == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Student data is required");
+        }
+
+        student.setFirstName(trimOrEmpty(student.getFirstName()));
+        student.setLastName(trimOrEmpty(student.getLastName()));
+        student.setEmail(trimOrEmpty(student.getEmail()));
+        student.setPhone(trimOrNull(student.getPhone()));
+        student.setCourse(trimOrNull(student.getCourse()));
+        student.setDepartment(trimOrNull(student.getDepartment()));
+
+        if (student.getFirstName().isEmpty() || student.getLastName().isEmpty() || student.getEmail().isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "First name, last name, and email are required"
+            );
+        }
+    }
+
     @Override
     public Student addStudent(Student student) {
+        normalizeAndValidate(student);
 
-        if (studentRepository.existsByEmail(student.getEmail())) {
+        if (studentRepository.existsByEmailIgnoreCase(student.getEmail())) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Email already exists"
@@ -36,7 +66,6 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     public Student getStudentById(Long id) {
-
         return studentRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -46,11 +75,10 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     public Student updateStudent(Long id, Student student) {
-
         Student existingStudent = getStudentById(id);
+        normalizeAndValidate(student);
 
-        if (studentRepository.existsByEmailAndIdNot(
-                student.getEmail(), id)) {
+        if (studentRepository.existsByEmailIgnoreCaseAndIdNot(student.getEmail(), id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Email already exists"
@@ -70,9 +98,7 @@ public class StudentServiceImpl implements StudentService {
 
     @Override
     public void deleteStudent(Long id) {
-
         Student student = getStudentById(id);
-
         studentRepository.delete(student);
     }
 
@@ -107,4 +133,3 @@ public class StudentServiceImpl implements StudentService {
                 );
     }
 }
-

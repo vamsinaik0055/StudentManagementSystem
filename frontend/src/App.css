@@ -375,6 +375,11 @@
   background: #fecaca;
 }
 
+.delete-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* PAGINATION */
 
 .pagination {
@@ -504,6 +509,58 @@
   background: transparent;
   color: #2563eb;
   font-weight: 600;
+}
+
+.dashboard-error {
+  margin: 0 0 20px 0;
+}
+
+.form-error {
+  margin: 0 0 20px 0;
+}
+
+.success-message {
+  background: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-weight: 500;
+}
+
+.loading-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.wake-hint {
+  color: #d97706;
+  max-width: 450px;
+  line-height: 1.5;
+}
+
+.inline-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 18px;
+}
+
+.clear-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  padding: 2px;
+}
+
+.clear-search-btn:hover {
+  color: #475569;
 }
 
 /* RESPONSIVE DESIGN */
