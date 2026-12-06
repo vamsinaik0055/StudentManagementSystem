@@ -60,8 +60,8 @@ function App() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/students" element={<StudentList />} />
-            <Route path="/students/new" element={<StudentForm />} />
-            <Route path="/students/edit/:id" element={<StudentForm />} />
+            <Route path="/students/new" element={<StudentForm key="new" />} />
+            <Route path="/students/edit/:id" element={<StudentForm key="edit" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
