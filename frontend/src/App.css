@@ -194,6 +194,36 @@
   color: #475569;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.danger-outline-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 15px;
+  border-radius: 7px;
+  border: 1px solid #fecaca;
+  background: #fff5f5;
+  color: #dc2626;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.danger-outline-btn:hover {
+  background: #fee2e2;
+}
+
+.danger-outline-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* DASHBOARD */
 
 .stats-grid {

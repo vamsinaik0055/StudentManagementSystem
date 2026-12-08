@@ -81,4 +81,6 @@ export const updateStudent = (id, student) =>
 
 export const deleteStudent = (id) => API.delete(`/${id}`);
 
+export const deleteAllStudents = () => API.delete("");
+
 export default API;

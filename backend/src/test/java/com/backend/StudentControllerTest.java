@@ -113,4 +113,11 @@ class StudentControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("Student deleted successfully"));
     }
+
+    @Test
+    void deleteAllStudentsReturnsSuccessMessage() throws Exception {
+        mockMvc.perform(delete("/api/students"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("All students deleted successfully"));
+    }
 }

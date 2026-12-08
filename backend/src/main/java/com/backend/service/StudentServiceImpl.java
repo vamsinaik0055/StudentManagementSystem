@@ -3,8 +3,11 @@ package com.backend.service;
 import com.backend.entity.Student;
 import com.backend.repository.StudentRepository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -19,6 +22,9 @@ public class StudentServiceImpl implements StudentService {
 
     @Autowired
     private StudentRepository studentRepository;
+
+    @PersistenceContext
+    private EntityManager entityManager;
 
     private String trimOrNull(String value) {
         if (value == null) return null;
@@ -51,7 +57,8 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
-    public Student addStudent(Student student) {
+    @Transactional
+    public synchronized Student addStudent(Student student) {
         normalizeAndValidate(student);
 
         if (studentRepository.existsByEmailIgnoreCase(student.getEmail())) {
@@ -60,6 +67,10 @@ public class StudentServiceImpl implements StudentService {
                     "Email already exists"
             );
         }
+
+        Long maxId = studentRepository.findMaxId();
+        long nextId = (maxId == null ? 0L : maxId) + 1L;
+        student.setId(nextId);
 
         return studentRepository.save(student);
     }
@@ -97,9 +108,23 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
+    @Transactional
     public void deleteStudent(Long id) {
         Student student = getStudentById(id);
         studentRepository.delete(student);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAllStudents() {
+        studentRepository.deleteAllInBatch();
+        if (entityManager != null) {
+            try {
+                entityManager.createNativeQuery("ALTER TABLE students AUTO_INCREMENT = 1").executeUpdate();
+            } catch (Exception ignored) {
+                // Safe fallback if the underlying database does not support ALTER TABLE AUTO_INCREMENT
+            }
+        }
     }
 
     @Override

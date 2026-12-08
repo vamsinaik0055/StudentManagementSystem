@@ -63,4 +63,11 @@ public class StudentController {
         studentService.deleteStudent(id);
         return "Student deleted successfully";
     }
+
+    // Delete all students
+    @DeleteMapping
+    public String deleteAllStudents() {
+        studentService.deleteAllStudents();
+        return "All students deleted successfully";
+    }
 }

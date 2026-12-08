@@ -32,14 +32,11 @@ class StudentServiceImplTest {
     private StudentServiceImpl studentService;
 
     @Test
-    void addStudent_trimsFieldsAndSaves() {
+    void addStudent_startsIdAtOneWhenTableIsEmptyAndTrimsFields() {
         Student input = new Student(null, "  Vamsi  ", " Naik ", " vamsi@example.com ", " 9876543210 ", "  ", " CSE ", 22);
         when(studentRepository.existsByEmailIgnoreCase("vamsi@example.com")).thenReturn(false);
-        when(studentRepository.save(any(Student.class))).thenAnswer(inv -> {
-            Student s = inv.getArgument(0);
-            s.setId(1L);
-            return s;
-        });
+        when(studentRepository.findMaxId()).thenReturn(0L);
+        when(studentRepository.save(any(Student.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Student saved = studentService.addStudent(input);
 
@@ -51,6 +48,18 @@ class StudentServiceImplTest {
         assertNull(saved.getCourse());
         assertEquals("CSE", saved.getDepartment());
         assertEquals(22, saved.getAge());
+    }
+
+    @Test
+    void addStudent_incrementsMaxIdSequentially() {
+        Student input = new Student(null, "Second", "User", "second@example.com", null, null, null, 20);
+        when(studentRepository.existsByEmailIgnoreCase("second@example.com")).thenReturn(false);
+        when(studentRepository.findMaxId()).thenReturn(1L);
+        when(studentRepository.save(any(Student.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Student saved = studentService.addStudent(input);
+
+        assertEquals(2L, saved.getId());
     }
 
     @Test
@@ -87,6 +96,12 @@ class StudentServiceImplTest {
         assertEquals("new@example.com", result.getEmail());
         assertEquals("IT", result.getDepartment());
         assertEquals(21, result.getAge());
+    }
+
+    @Test
+    void deleteAllStudents_deletesAllInBatch() {
+        studentService.deleteAllStudents();
+        verify(studentRepository, times(1)).deleteAllInBatch();
     }
 
     @Test

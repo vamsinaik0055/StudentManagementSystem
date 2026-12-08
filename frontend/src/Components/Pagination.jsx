@@ -26,7 +26,7 @@ function Pagination({ page, totalPages, onPageChange }) {
       </div>
 
       <button
-        disabled={page === totalPages - 1}
+        disabled={page >= totalPages - 1}
         onClick={() => onPageChange(page + 1)}
       >
         Next

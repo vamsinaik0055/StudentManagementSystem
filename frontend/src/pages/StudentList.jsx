@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Plus, Search, RefreshCw, Loader2, X } from "lucide-react";
+import { Plus, Search, RefreshCw, Loader2, X, Trash2 } from "lucide-react";
 import {
   getStudents,
   deleteStudent,
+  deleteAllStudents,
   getFriendlyErrorMessage,
 } from "../services/StudentService";
 import StudentTable from "../Components/StudentTable";
@@ -25,7 +26,9 @@ function StudentList() {
 
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState(null);
+  const [clearingAll, setClearingAll] = useState(false);
   const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState(() => location.state?.notice || "");
   const [isWakingUp, setIsWakingUp] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -50,6 +53,7 @@ function StudentList() {
     const timer = setTimeout(() => {
       setLoading(true);
       setError("");
+      setActionError("");
       setIsWakingUp(false);
       setPage(0);
       setSearch(searchInput);
@@ -99,6 +103,7 @@ function StudentList() {
   const handleRefresh = () => {
     setLoading(true);
     setError("");
+    setActionError("");
     setIsWakingUp(false);
     setRefreshKey((prev) => prev + 1);
   };
@@ -106,6 +111,7 @@ function StudentList() {
   const handlePageChange = (newPage) => {
     setLoading(true);
     setError("");
+    setActionError("");
     setIsWakingUp(false);
     setPage(newPage);
   };
@@ -115,6 +121,7 @@ function StudentList() {
     if (search !== "") {
       setLoading(true);
       setError("");
+      setActionError("");
       setIsWakingUp(false);
       setPage(0);
       setSearch("");
@@ -130,7 +137,7 @@ function StudentList() {
 
     try {
       setDeletingId(id);
-      setError("");
+      setActionError("");
       await deleteStudent(id);
       setNotice("Student deleted successfully!");
 
@@ -141,9 +148,37 @@ function StudentList() {
         setRefreshKey((prev) => prev + 1);
       }
     } catch (err) {
-      setError(getFriendlyErrorMessage(err, "Unable to delete student. Please try again."));
+      setActionError(
+        getFriendlyErrorMessage(err, "Unable to delete student. Please try again.")
+      );
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleClearAll = async () => {
+    const confirmClear = window.confirm(
+      "Are you sure you want to remove ALL student records and reset IDs to start from 1?"
+    );
+
+    if (!confirmClear) return;
+
+    try {
+      setClearingAll(true);
+      setActionError("");
+      await deleteAllStudents();
+      setSearchInput("");
+      setSearch("");
+      setPage(0);
+      setNotice("All student records removed. Next student ID will start from 1.");
+      setLoading(true);
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(
+        getFriendlyErrorMessage(err, "Unable to remove all student records.")
+      );
+    } finally {
+      setClearingAll(false);
     }
   };
 
@@ -155,13 +190,28 @@ function StudentList() {
           <p>Manage all student information.</p>
         </div>
 
-        <Link to="/students/new" className="primary-btn">
-          <Plus size={19} />
-          Add Student
-        </Link>
+        <div className="header-actions">
+          {totalElements > 0 && !loading && (
+            <button
+              type="button"
+              className="danger-outline-btn"
+              onClick={handleClearAll}
+              disabled={clearingAll}
+            >
+              <Trash2 size={17} />
+              {clearingAll ? "Removing..." : "Clear All"}
+            </button>
+          )}
+
+          <Link to="/students/new" className="primary-btn">
+            <Plus size={19} />
+            Add Student
+          </Link>
+        </div>
       </div>
 
       {notice && <div className="success-message">{notice}</div>}
+      {actionError && <div className="error-message form-error">{actionError}</div>}
 
       <div className="table-card">
         <div className="table-toolbar">

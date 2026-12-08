@@ -11,7 +11,6 @@ import jakarta.validation.constraints.NotBlank;
 public class Student {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @NotBlank(message = "First name is required")

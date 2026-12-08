@@ -1,4 +1,3 @@
-
 package com.backend.service;
 
 import com.backend.entity.Student;
@@ -13,6 +12,8 @@ public interface StudentService {
     Student updateStudent(Long id, Student student);
 
     void deleteStudent(Long id);
+
+    void deleteAllStudents();
 
     Page<Student> getStudents(
             int page,
