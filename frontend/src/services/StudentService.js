@@ -78,13 +78,6 @@ const AdminAPI = axios.create({
 });
 attachAuthInterceptors(AdminAPI);
 
-const AccountAPI = axios.create({
-  baseURL: `${AUTH_BASE_URL}/account`,
-  timeout: 65000,
-  headers: { "Content-Type": "application/json" },
-});
-attachAuthInterceptors(AccountAPI);
-
 const AuthAPI = axios.create({
   baseURL: AUTH_BASE_URL,
   timeout: 65000,
@@ -161,12 +154,6 @@ export const checkForgotPassword = (username) =>
 
 export const resetForgottenPassword = (payload) =>
   AuthAPI.post("/forgot-password/reset", payload);
-
-export const changeOwnPassword = (payload) =>
-  AccountAPI.put("/password", payload);
-
-export const updateSecurityQuestion = (payload) =>
-  AccountAPI.put("/security", payload);
 
 export const getStudents = (page = 0, size = 5, search = "", signal) => {
   const params = { page, size };

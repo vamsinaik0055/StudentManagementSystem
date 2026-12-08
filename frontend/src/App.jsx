@@ -10,7 +10,6 @@ import UserApprovals from "./pages/UserApprovals";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
-import AccountSecurity from "./pages/AccountSecurity";
 import { useAuth } from "./context/useAuth";
 import { wakeUpServer } from "./services/StudentService";
 
@@ -130,14 +129,6 @@ function App() {
                   <PrimaryAdminRoute>
                     <UserApprovals />
                   </PrimaryAdminRoute>
-                }
-              />
-              <Route
-                path="/security"
-                element={
-                  <ProtectedRoute>
-                    <AccountSecurity />
-                  </ProtectedRoute>
                 }
               />
               <Route path="/login" element={<Navigate to="/" replace />} />

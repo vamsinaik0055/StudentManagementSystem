@@ -8,7 +8,6 @@ import {
   EyeOff,
   Loader2,
   ShieldCheck,
-  HelpCircle,
   CheckCircle2,
   ArrowLeft,
 } from "lucide-react";
@@ -27,7 +26,6 @@ function ForgotPassword() {
   const [username, setUsername] = useState(initialUsername);
   const [accountInfo, setAccountInfo] = useState(null);
 
-  const [securityAnswer, setSecurityAnswer] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -49,10 +47,9 @@ function ForgotPassword() {
       setLoading(true);
       const res = await checkForgotPassword(trimmedUser);
       setAccountInfo(res.data);
-      setSecurityAnswer("");
       setNewPassword("");
       setConfirmPassword("");
-      setStep("verify");
+      setStep("reset");
     } catch (err) {
       setError(
         getFriendlyErrorMessage(err, "Unable to locate that username.")
@@ -68,11 +65,6 @@ function ForgotPassword() {
 
     if (!accountInfo?.username) return;
 
-    if (securityAnswer.trim().length < 2) {
-      setError("Please enter your security answer.");
-      return;
-    }
-
     if (newPassword.length < 4) {
       setError("New password must be at least 4 characters.");
       return;
@@ -87,7 +79,6 @@ function ForgotPassword() {
       setLoading(true);
       const res = await resetForgottenPassword({
         username: accountInfo.username,
-        securityAnswer: securityAnswer.trim(),
         newPassword,
       });
       navigate("/login", {
@@ -96,12 +87,12 @@ function ForgotPassword() {
           username: res.data?.username || accountInfo.username,
           notice:
             res.data?.message ||
-            "Password reset successfully. Sign in with your existing username.",
+            "Password changed successfully! You can now log in with your new password.",
         },
       });
     } catch (err) {
       setError(
-        getFriendlyErrorMessage(err, "Failed to reset password. Please check your answer.")
+        getFriendlyErrorMessage(err, "Failed to update password. Please try again.")
       );
     } finally {
       setLoading(false);
@@ -114,28 +105,28 @@ function ForgotPassword() {
         <div className="auth-showcase">
           <div className="showcase-badge">
             <KeyRound size={16} />
-            Account Recovery
+            Password Reset
           </div>
 
-          <h2>Recover access without changing your username</h2>
+          <h2>Reset password without changing your username</h2>
           <p>
-            Reset the password for your own user account directly using your
-            registered security question while keeping your exact username and
-            student records intact.
+            Forgot your password? Any User or Admin account can set a new password
+            directly without the old password while keeping the exact username
+            and student records intact.
           </p>
 
           <ul className="showcase-features">
             <li>
               <CheckCircle2 size={18} />
-              <span>Log back in with your exact existing username</span>
+              <span>Keep your exact existing username unchanged</span>
             </li>
             <li>
-              <HelpCircle size={18} />
-              <span>Self-service reset directly for your own account</span>
+              <KeyRound size={18} />
+              <span>Set a new password directly without original password</span>
             </li>
             <li>
               <ShieldCheck size={18} />
-              <span>Primary admin account remains strictly protected</span>
+              <span>Supports both USER and ADMIN accounts (including vamsinaik910@gmail.com)</span>
             </li>
           </ul>
         </div>
@@ -146,12 +137,12 @@ function ForgotPassword() {
               <KeyRound size={26} />
             </div>
             <h1>
-              {step === "lookup" ? "Forgot Password" : "Reset Account Password"}
+              {step === "lookup" ? "Forgot Password" : "Set New Password"}
             </h1>
             <p>
               {step === "lookup"
-                ? "Enter your existing username to verify your security question."
-                : "Set a new password while keeping your username unchanged."}
+                ? "Enter your existing username to reset your password."
+                : "Choose a new password while keeping your username unchanged."}
             </p>
           </div>
 
@@ -197,87 +188,58 @@ function ForgotPassword() {
                 </span>
               </div>
 
-              {accountInfo?.hasSecurityQuestion ? (
-                <form className="auth-form" onSubmit={handleReset}>
-                  <div className="security-question-box">
-                    <span>Security Question</span>
-                    <strong>{accountInfo?.securityQuestion}</strong>
+              <form className="auth-form" onSubmit={handleReset}>
+                <div className="form-group">
+                  <label>New Password *</label>
+                  <div className="input-with-icon password-input-wrap">
+                    <Lock size={18} className="input-icon" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="At least 4 characters"
+                      minLength={4}
+                      autoComplete="new-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="password-toggle-btn"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
                   </div>
-
-                  <div className="form-group">
-                    <label>Security Answer *</label>
-                    <div className="input-with-icon">
-                      <HelpCircle size={18} className="input-icon" />
-                      <input
-                        type="text"
-                        value={securityAnswer}
-                        onChange={(e) => setSecurityAnswer(e.target.value)}
-                        placeholder="Enter your saved answer"
-                        autoComplete="off"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label>New Password *</label>
-                    <div className="input-with-icon password-input-wrap">
-                      <Lock size={18} className="input-icon" />
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="At least 4 characters"
-                        minLength={4}
-                        autoComplete="new-password"
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="password-toggle-btn"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                      >
-                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="form-group">
-                    <label>Confirm New Password *</label>
-                    <div className="input-with-icon">
-                      <Lock size={18} className="input-icon" />
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Re-enter your new password"
-                        autoComplete="new-password"
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <button type="submit" className="primary-btn auth-submit-btn" disabled={loading}>
-                    {loading ? (
-                      <>
-                        <Loader2 size={18} className="spin" />
-                        Resetting Password...
-                      </>
-                    ) : (
-                      "Reset Password"
-                    )}
-                  </button>
-                </form>
-              ) : (
-                <div className="recovery-fallback-box">
-                  <p>
-                    This account does not have a security question configured yet.
-                    Once logged in, add a security question in Account Security to
-                    enable self-service password recovery.
-                  </p>
                 </div>
-              )}
+
+                <div className="form-group">
+                  <label>Confirm New Password *</label>
+                  <div className="input-with-icon">
+                    <Lock size={18} className="input-icon" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter your new password"
+                      minLength={4}
+                      autoComplete="new-password"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button type="submit" className="primary-btn auth-submit-btn" disabled={loading}>
+                  {loading ? (
+                    <>
+                      <Loader2 size={18} className="spin" />
+                      Updating Password...
+                    </>
+                  ) : (
+                    "Change Password"
+                  )}
+                </button>
+              </form>
 
               <button
                 type="button"

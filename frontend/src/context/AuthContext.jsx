@@ -29,7 +29,6 @@ export function AuthProvider({ children }) {
       token: response.data.token,
       username: response.data.username,
       role: response.data.role,
-      hasSecurityQuestion: Boolean(response.data.hasSecurityQuestion),
       isPrimaryAdmin:
         Boolean(response.data.isPrimaryAdmin) ||
         response.data.username?.toLowerCase() === PRIMARY_ADMIN_USERNAME,
@@ -44,15 +43,6 @@ export function AuthProvider({ children }) {
     return response.data;
   };
 
-  const markSecurityQuestionConfigured = useCallback(() => {
-    setAuth((prev) => {
-      if (!prev) return prev;
-      const updated = { ...prev, hasSecurityQuestion: true };
-      saveStoredAuth(updated);
-      return updated;
-    });
-  }, []);
-
   const isPrimaryAdmin =
     auth?.role === "ADMIN" &&
     (Boolean(auth?.isPrimaryAdmin) ||
@@ -64,11 +54,9 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(auth?.token),
     isAdmin: auth?.role === "ADMIN",
     isPrimaryAdmin,
-    hasSecurityQuestion: Boolean(auth?.hasSecurityQuestion),
     login,
     register,
     logout,
-    markSecurityQuestionConfigured,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

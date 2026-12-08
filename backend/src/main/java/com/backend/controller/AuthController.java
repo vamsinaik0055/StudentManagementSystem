@@ -2,9 +2,7 @@ package com.backend.controller;
 
 import com.backend.entity.AppUser;
 import com.backend.repository.AppUserRepository;
-import com.backend.security.AuthInterceptor;
 import com.backend.security.AuthTokenService;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -49,11 +47,7 @@ public class AuthController {
 
             @NotBlank(message = "Role is required")
             @Pattern(regexp = "^(ADMIN|USER)$", message = "Role must be ADMIN or USER")
-            String role,
-
-            String securityQuestion,
-
-            String securityAnswer
+            String role
     ) {
     }
 
@@ -76,41 +70,10 @@ public class AuthController {
             @NotBlank(message = "Username is required")
             String username,
 
-            @NotBlank(message = "Security answer is required")
-            String securityAnswer,
-
             @NotBlank(message = "New password is required")
             @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
             String newPassword
     ) {
-    }
-
-    public record ChangePasswordRequest(
-            @NotBlank(message = "Current password is required")
-            String currentPassword,
-
-            @NotBlank(message = "New password is required")
-            @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
-            String newPassword
-    ) {
-    }
-
-    public record UpdateSecurityRequest(
-            @NotBlank(message = "Current password is required")
-            String currentPassword,
-
-            @NotBlank(message = "Security question is required")
-            @Size(max = 200, message = "Security question is too long")
-            String securityQuestion,
-
-            @NotBlank(message = "Security answer is required")
-            @Size(min = 2, max = 100, message = "Security answer must be at least 2 characters")
-            String securityAnswer
-    ) {
-    }
-
-    private String normalizeAnswer(String answer) {
-        return answer == null ? "" : answer.trim().toLowerCase();
     }
 
     @PostMapping("/register")
@@ -141,14 +104,6 @@ public class AuthController {
                 role,
                 initialStatus
         );
-
-        if (request.securityQuestion() != null && !request.securityQuestion().trim().isEmpty()
-                && request.securityAnswer() != null && !request.securityAnswer().trim().isEmpty()) {
-            user.setSecurityQuestion(request.securityQuestion().trim());
-            user.setSecurityAnswerHash(
-                    authTokenService.hashPassword(normalizeAnswer(request.securityAnswer()))
-            );
-        }
 
         AppUser saved = appUserRepository.save(user);
 
@@ -206,9 +161,6 @@ public class AuthController {
         }
 
         String token = authTokenService.createToken(user.getUsername(), user.getRole());
-        boolean hasSecurityQuestion = user.getSecurityQuestion() != null
-                && !user.getSecurityQuestion().isBlank()
-                && user.getSecurityAnswerHash() != null;
 
         return ResponseEntity.ok(Map.of(
                 "token", token,
@@ -216,7 +168,6 @@ public class AuthController {
                 "role", user.getRole(),
                 "status", user.getStatus(),
                 "isPrimaryAdmin", isPrimaryAdmin,
-                "hasSecurityQuestion", hasSecurityQuestion,
                 "message", "Login successful"
         ));
     }
@@ -232,23 +183,9 @@ public class AuthController {
                         "No account found with that username"
                 ));
 
-        if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Forgot Password reset is disabled for " + AuthTokenService.PRIMARY_ADMIN_USERNAME
-                            + ". Only user accounts can use Forgot Password."
-            );
-        }
-
-        boolean hasSecurityQuestion = user.getSecurityQuestion() != null
-                && !user.getSecurityQuestion().isBlank()
-                && user.getSecurityAnswerHash() != null;
-
         return ResponseEntity.ok(Map.of(
                 "username", user.getUsername(),
-                "role", user.getRole(),
-                "hasSecurityQuestion", hasSecurityQuestion,
-                "securityQuestion", hasSecurityQuestion ? user.getSecurityQuestion() : ""
+                "role", user.getRole()
         ));
     }
 
@@ -264,95 +201,17 @@ public class AuthController {
                         "No account found with that username"
                 ));
 
+        user.setPasswordHash(authTokenService.hashPassword(request.newPassword()));
         if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Forgot Password reset is disabled for " + AuthTokenService.PRIMARY_ADMIN_USERNAME
-                            + ". Only user accounts can use Forgot Password."
-            );
+            user.setRole("ADMIN");
+            user.setStatus("APPROVED");
         }
-
-        boolean hasQuestion = user.getSecurityQuestion() != null
-                && user.getSecurityAnswerHash() != null;
-
-        if (!hasQuestion) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Security question is not configured for this account."
-            );
-        }
-
-        boolean verified = authTokenService.verifyPassword(
-                normalizeAnswer(request.securityAnswer()),
-                user.getSecurityAnswerHash()
-        );
-
-        if (!verified) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Incorrect security answer. Please check and try again."
-            );
-        }
-
-        user.setPasswordHash(authTokenService.hashPassword(request.newPassword()));
-        user.setPasswordResetRequested(false);
         appUserRepository.save(user);
 
         return ResponseEntity.ok(Map.of(
                 "username", user.getUsername(),
-                "message", "Password reset successfully for " + user.getUsername() + "! Please log in."
-        ));
-    }
-
-    @PutMapping("/account/password")
-    @Transactional
-    public ResponseEntity<Map<String, Object>> changeOwnPassword(
-            @Valid @RequestBody ChangePasswordRequest request,
-            HttpServletRequest httpRequest) {
-
-        String username = requireAuthUsername(httpRequest);
-        AppUser user = appUserRepository.findByUsernameIgnoreCase(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-
-        if (!authTokenService.verifyPassword(request.currentPassword(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
-        }
-
-        user.setPasswordHash(authTokenService.hashPassword(request.newPassword()));
-        user.setPasswordResetRequested(false);
-        appUserRepository.save(user);
-
-        return ResponseEntity.ok(Map.of(
-                "username", user.getUsername(),
-                "message", "Password updated successfully! Your username remains " + user.getUsername() + "."
-        ));
-    }
-
-    @PutMapping("/account/security")
-    @Transactional
-    public ResponseEntity<Map<String, Object>> updateSecurityQuestion(
-            @Valid @RequestBody UpdateSecurityRequest request,
-            HttpServletRequest httpRequest) {
-
-        String username = requireAuthUsername(httpRequest);
-        AppUser user = appUserRepository.findByUsernameIgnoreCase(username)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-
-        if (!authTokenService.verifyPassword(request.currentPassword(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
-        }
-
-        user.setSecurityQuestion(request.securityQuestion().trim());
-        user.setSecurityAnswerHash(
-                authTokenService.hashPassword(normalizeAnswer(request.securityAnswer()))
-        );
-        appUserRepository.save(user);
-
-        return ResponseEntity.ok(Map.of(
-                "username", user.getUsername(),
-                "securityQuestion", user.getSecurityQuestion(),
-                "hasSecurityQuestion", true,
-                "message", "Recovery security question saved for " + user.getUsername() + "!"
+                "message", "Password changed successfully for " + user.getUsername()
+                        + "! You can now log in with your new password."
         ));
     }
 
@@ -369,23 +228,10 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired session");
         }
 
-        boolean hasSecurityQuestion = appUserRepository.findByUsernameIgnoreCase(principal.username())
-                .map(u -> u.getSecurityQuestion() != null && u.getSecurityAnswerHash() != null)
-                .orElse(false);
-
         return ResponseEntity.ok(Map.of(
                 "username", principal.username(),
                 "role", principal.role(),
-                "isPrimaryAdmin", AuthTokenService.isPrimaryAdmin(principal.username()),
-                "hasSecurityQuestion", hasSecurityQuestion
+                "isPrimaryAdmin", AuthTokenService.isPrimaryAdmin(principal.username())
         ));
-    }
-
-    private String requireAuthUsername(HttpServletRequest request) {
-        Object attr = request.getAttribute(AuthInterceptor.ATTR_USERNAME);
-        if (attr == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in first");
-        }
-        return attr.toString();
     }
 }

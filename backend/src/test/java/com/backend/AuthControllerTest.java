@@ -229,10 +229,8 @@ class AuthControllerTest {
     }
 
     @Test
-    void forgotPasswordWithSecurityQuestionResetsPasswordKeepingSameUsername() throws Exception {
+    void forgotPasswordResetsPasswordDirectlyWithoutOldPasswordKeepingSameUsername() throws Exception {
         AppUser user = new AppUser(3L, "rahul", authTokenService.hashPassword("oldpass"), "USER", "APPROVED");
-        user.setSecurityQuestion("What is your favorite city?");
-        user.setSecurityAnswerHash(authTokenService.hashPassword("hyderabad"));
 
         when(appUserRepository.findByUsernameIgnoreCase("rahul")).thenReturn(Optional.of(user));
         when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -242,36 +240,41 @@ class AuthControllerTest {
                         .content("{\"username\":\"rahul\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("rahul"))
-                .andExpect(jsonPath("$.hasSecurityQuestion").value(true))
-                .andExpect(jsonPath("$.securityQuestion").value("What is your favorite city?"));
+                .andExpect(jsonPath("$.role").value("USER"));
 
         mockMvc.perform(post("/api/auth/forgot-password/reset")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"rahul\",\"securityAnswer\":\"Hyderabad\",\"newPassword\":\"newpass123\"}"))
+                        .content("{\"username\":\"rahul\",\"newPassword\":\"newpass123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("rahul"));
 
         assertTrue(authTokenService.verifyPassword("newpass123", user.getPasswordHash()));
         assertEquals("rahul", user.getUsername());
+        assertEquals("USER", user.getRole());
     }
 
     @Test
-    void forgotPasswordRejectsPrimaryAdminAccount() throws Exception {
+    void forgotPasswordAllowsPrimaryAdminToChangePasswordKeepingUsernameAndRole() throws Exception {
         AppUser primaryAdmin = new AppUser(1L, PRIMARY, authTokenService.hashPassword("adminpass"), "ADMIN", "APPROVED");
-        primaryAdmin.setSecurityQuestion("What city were you born in?");
-        primaryAdmin.setSecurityAnswerHash(authTokenService.hashPassword("hyderabad"));
         when(appUserRepository.findByUsernameIgnoreCase(PRIMARY)).thenReturn(Optional.of(primaryAdmin));
+        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
 
         mockMvc.perform(post("/api/auth/forgot-password/check")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"" + PRIMARY + "\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(PRIMARY))
+                .andExpect(jsonPath("$.role").value("ADMIN"));
 
         mockMvc.perform(post("/api/auth/forgot-password/reset")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + PRIMARY + "\",\"securityAnswer\":\"hyderabad\",\"newPassword\":\"hacked123\"}"))
-                .andExpect(status().isForbidden());
+                        .content("{\"username\":\"" + PRIMARY + "\",\"newPassword\":\"newAdmin910\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(PRIMARY));
 
-        assertTrue(authTokenService.verifyPassword("adminpass", primaryAdmin.getPasswordHash()));
+        assertTrue(authTokenService.verifyPassword("newAdmin910", primaryAdmin.getPasswordHash()));
+        assertEquals(PRIMARY, primaryAdmin.getUsername());
+        assertEquals("ADMIN", primaryAdmin.getRole());
+        assertEquals("APPROVED", primaryAdmin.getStatus());
     }
 }
