@@ -49,7 +49,7 @@ public class StudentController {
         return studentService.addStudent(student, requireUsername(request));
     }
 
-    // Get all students with search and pagination
+    // Get students (all students for ADMIN; own students for USER)
     @GetMapping
     public Page<Student> getStudents(
             @RequestParam(defaultValue = "0") int page,
@@ -57,13 +57,14 @@ public class StudentController {
             @RequestParam(required = false) String search,
             HttpServletRequest request) {
 
-        return studentService.getStudents(page, size, search, requireUsername(request));
+        return studentService.getStudents(
+                page, size, search, requireUsername(request), requireRole(request));
     }
 
     // Get student by ID
     @GetMapping("/{id}")
     public Student getStudentById(@PathVariable Long id, HttpServletRequest request) {
-        return studentService.getStudentById(id, requireUsername(request));
+        return studentService.getStudentById(id, requireUsername(request), requireRole(request));
     }
 
     // Update student
@@ -73,7 +74,8 @@ public class StudentController {
             @Valid @RequestBody Student student,
             HttpServletRequest request) {
 
-        return studentService.updateStudent(id, student, requireUsername(request));
+        return studentService.updateStudent(
+                id, student, requireUsername(request), requireRole(request));
     }
 
     // Delete student
@@ -83,7 +85,7 @@ public class StudentController {
         return "Student deleted successfully";
     }
 
-    // Delete all students for current user
+    // Delete all students (ADMIN only)
     @DeleteMapping
     public String deleteAllStudents(HttpServletRequest request) {
         studentService.deleteAllStudents(requireUsername(request), requireRole(request));

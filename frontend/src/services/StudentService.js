@@ -7,6 +7,7 @@ export const API_BASE_URL =
 
 export const HEALTH_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/health");
 export const AUTH_BASE_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/auth");
+export const ADMIN_BASE_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/admin/users");
 
 const AUTH_STORAGE_KEY = "sms_auth";
 
@@ -38,42 +39,48 @@ export const clearStoredAuth = () => {
   localStorage.removeItem(AUTH_STORAGE_KEY);
 };
 
+const attachAuthInterceptors = (instance) => {
+  instance.interceptors.request.use((config) => {
+    const auth = getStoredAuth();
+    if (auth?.token) {
+      config.headers.Authorization = `Bearer ${auth.token}`;
+    }
+    return config;
+  });
+
+  instance.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      if (error?.response?.status === 401) {
+        clearStoredAuth();
+        if (typeof unauthorizedHandler === "function") {
+          unauthorizedHandler();
+        }
+      }
+      return Promise.reject(error);
+    }
+  );
+};
+
 const API = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 65000, // 65s per attempt to allow Render free tier cold starts
-  headers: {
-    "Content-Type": "application/json",
-  },
+  timeout: 65000,
+  headers: { "Content-Type": "application/json" },
 });
+attachAuthInterceptors(API);
+
+const AdminAPI = axios.create({
+  baseURL: ADMIN_BASE_URL,
+  timeout: 65000,
+  headers: { "Content-Type": "application/json" },
+});
+attachAuthInterceptors(AdminAPI);
 
 const AuthAPI = axios.create({
   baseURL: AUTH_BASE_URL,
   timeout: 65000,
-  headers: {
-    "Content-Type": "application/json",
-  },
+  headers: { "Content-Type": "application/json" },
 });
-
-API.interceptors.request.use((config) => {
-  const auth = getStoredAuth();
-  if (auth?.token) {
-    config.headers.Authorization = `Bearer ${auth.token}`;
-  }
-  return config;
-});
-
-API.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error?.response?.status === 401) {
-      clearStoredAuth();
-      if (typeof unauthorizedHandler === "function") {
-        unauthorizedHandler();
-      }
-    }
-    return Promise.reject(error);
-  }
-);
 
 const isRetryableError = (err) => {
   if (!err || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
@@ -159,5 +166,17 @@ export const updateStudent = (id, student) =>
 export const deleteStudent = (id) => API.delete(`/${id}`);
 
 export const deleteAllStudents = () => API.delete("");
+
+export const getAdminUsers = (signal) =>
+  withColdStartRetry(() => AdminAPI.get("", { signal }), signal);
+
+export const getPendingUserCount = (signal) =>
+  withColdStartRetry(() => AdminAPI.get("/pending-count", { signal }), signal);
+
+export const approveUser = (id) => AdminAPI.put(`/${id}/approve`);
+
+export const rejectUser = (id) => AdminAPI.put(`/${id}/reject`);
+
+export const deleteUserAccount = (id) => AdminAPI.delete(`/${id}`);
 
 export default API;

@@ -41,5 +41,13 @@ public interface StudentRepository
             Pageable pageable
     );
 
-    long deleteByOwnerUsernameIgnoreCase(String ownerUsername);
+    @Query("SELECT s FROM Student s WHERE " +
+           "LOWER(s.firstName) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+           "OR LOWER(s.lastName) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+           "OR LOWER(s.email) LIKE LOWER(CONCAT('%', :kw, '%')) " +
+           "OR LOWER(COALESCE(s.ownerUsername, '')) LIKE LOWER(CONCAT('%', :kw, '%'))")
+    Page<Student> searchAll(
+            @Param("kw") String keyword,
+            Pageable pageable
+    );
 }

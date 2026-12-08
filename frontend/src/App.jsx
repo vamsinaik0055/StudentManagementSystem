@@ -6,6 +6,7 @@ import Sidebar from "./Components/Sidebar";
 import Dashboard from "./pages/Dashboard";
 import StudentList from "./pages/StudentList";
 import StudentForm from "./Components/StudentForm";
+import UserApprovals from "./pages/UserApprovals";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import { useAuth } from "./context/useAuth";
@@ -17,6 +18,17 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function AdminRoute({ children }) {
+  const { isAuthenticated, isAdmin } = useAuth();
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  if (!isAdmin) {
+    return <Navigate to="/" replace />;
   }
   return children;
 }
@@ -108,6 +120,14 @@ function App() {
                   <ProtectedRoute>
                     <StudentForm key="edit" />
                   </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/users"
+                element={
+                  <AdminRoute>
+                    <UserApprovals />
+                  </AdminRoute>
                 }
               />
               <Route path="/login" element={<Navigate to="/" replace />} />

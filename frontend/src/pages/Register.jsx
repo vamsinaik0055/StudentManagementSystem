@@ -11,7 +11,7 @@ function Register() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState("ADMIN");
+  const [role, setRole] = useState("USER");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +38,7 @@ function Register() {
 
     try {
       setLoading(true);
-      await register({
+      const result = await register({
         username: trimmedUser,
         password,
         role,
@@ -46,7 +46,9 @@ function Register() {
       navigate("/login", {
         replace: true,
         state: {
-          notice: "Registration successful! Please log in with your username and password.",
+          notice:
+            result?.message ||
+            "Registration successful! Please log in with your username and password.",
           username: trimmedUser,
         },
       });
@@ -90,11 +92,13 @@ function Register() {
           <div className="form-group">
             <label>Role *</label>
             <select value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="ADMIN">ADMIN — Full Access (View, Add, Edit, Delete)</option>
-              <option value="USER">USER — Standard Access (View, Add, Edit only)</option>
+              <option value="USER">USER — Standard Access (Requires Admin Allow permission)</option>
+              <option value="ADMIN">ADMIN — Admin Access (Views all students &amp; approves users)</option>
             </select>
             <small className="role-hint">
-              Your data is isolated to this username and password.
+              {role === "USER"
+                ? "New USER accounts require Admin permission (Allow) before logging in. Your enrolled students appear under Admin."
+                : "ADMIN accounts can view all students across enrolled users and allow or block USER accounts."}
             </small>
           </div>
 

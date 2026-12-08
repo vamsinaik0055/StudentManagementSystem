@@ -77,20 +77,27 @@ public class AuthController {
         Long maxId = appUserRepository.findMaxId();
         long nextId = (maxId == null ? 0L : maxId) + 1L;
 
+        // ADMIN accounts are approved immediately; USER accounts require Admin allow permission
+        String initialStatus = "ADMIN".equals(role) ? "APPROVED" : "PENDING";
+
         AppUser user = new AppUser(
                 nextId,
                 username,
                 authTokenService.hashPassword(request.password()),
-                role
+                role,
+                initialStatus
         );
         AppUser saved = appUserRepository.save(user);
-        String token = authTokenService.createToken(saved.getUsername(), saved.getRole());
+
+        String message = "APPROVED".equals(initialStatus)
+                ? "Admin account created! Please log in."
+                : "Account registered! Waiting for Admin permission (Allow) before you can log in.";
 
         return ResponseEntity.ok(Map.of(
-                "token", token,
                 "username", saved.getUsername(),
                 "role", saved.getRole(),
-                "message", "Registration successful"
+                "status", saved.getStatus(),
+                "message", message
         ));
     }
 
@@ -112,11 +119,26 @@ public class AuthController {
             );
         }
 
+        if ("PENDING".equalsIgnoreCase(user.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account is pending Admin approval. Please ask an Admin to allow your account."
+            );
+        }
+
+        if ("REJECTED".equalsIgnoreCase(user.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Your account was blocked or rejected by an Admin."
+            );
+        }
+
         String token = authTokenService.createToken(user.getUsername(), user.getRole());
         return ResponseEntity.ok(Map.of(
                 "token", token,
                 "username", user.getUsername(),
                 "role", user.getRole(),
+                "status", user.getStatus(),
                 "message", "Login successful"
         ));
     }

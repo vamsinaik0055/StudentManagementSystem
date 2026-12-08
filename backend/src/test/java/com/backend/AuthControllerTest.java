@@ -1,5 +1,6 @@
 package com.backend;
 
+import com.backend.controller.AdminUserController;
 import com.backend.controller.AuthController;
 import com.backend.entity.AppUser;
 import com.backend.exception.GlobalExceptionHandler;
@@ -20,13 +21,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,72 +44,110 @@ class AuthControllerTest {
     @InjectMocks
     private AuthController authController;
 
+    @InjectMocks
+    private AdminUserController adminUserController;
+
     @BeforeEach
     void setup() {
         mockMvc = MockMvcBuilders
-                .standaloneSetup(authController)
+                .standaloneSetup(authController, adminUserController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
-    void registerCreatesUserAndReturnsToken() throws Exception {
-        when(appUserRepository.existsByUsernameIgnoreCase("vamsi")).thenReturn(false);
-        when(appUserRepository.findMaxId()).thenReturn(0L);
+    void registerUserCreatesPendingAccountAndAdminIsApproved() throws Exception {
+        when(appUserRepository.existsByUsernameIgnoreCase("normaluser")).thenReturn(false);
+        when(appUserRepository.existsByUsernameIgnoreCase("adminuser")).thenReturn(false);
+        when(appUserRepository.findMaxId()).thenReturn(0L, 1L);
         when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        String body = "{\"username\":\"vamsi\",\"password\":\"pass123\",\"role\":\"ADMIN\"}";
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"username\":\"normaluser\",\"password\":\"pass123\",\"role\":\"USER\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("vamsi"))
+                .andExpect(jsonPath("$.username").value("normaluser"))
+                .andExpect(jsonPath("$.role").value("USER"))
+                .andExpect(jsonPath("$.status").value("PENDING"));
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"adminuser\",\"password\":\"pass123\",\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("adminuser"))
                 .andExpect(jsonPath("$.role").value("ADMIN"))
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 
     @Test
     void registerRejectsDuplicateUsername() throws Exception {
         when(appUserRepository.existsByUsernameIgnoreCase("vamsi")).thenReturn(true);
 
-        String body = "{\"username\":\"vamsi\",\"password\":\"pass123\",\"role\":\"USER\"}";
-
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"username\":\"vamsi\",\"password\":\"pass123\",\"role\":\"USER\"}"))
                 .andExpect(status().isConflict());
     }
 
     @Test
-    void loginVerifiesPasswordAndReturnsToken() throws Exception {
+    void loginBlocksPendingUserUntilAdminApproves() throws Exception {
         String hash = authTokenService.hashPassword("secret123");
-        AppUser user = new AppUser(1L, "vamsi", hash, "USER");
-        when(appUserRepository.findByUsernameIgnoreCase("vamsi")).thenReturn(Optional.of(user));
-
-        String body = "{\"username\":\"vamsi\",\"password\":\"secret123\"}";
+        AppUser pendingUser = new AppUser(2L, "pending1", hash, "USER", "PENDING");
+        when(appUserRepository.findByUsernameIgnoreCase("pending1")).thenReturn(Optional.of(pendingUser));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"username\":\"pending1\",\"password\":\"secret123\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value(
+                        "Your account is pending Admin approval. Please ask an Admin to allow your account."));
+
+        pendingUser.setStatus("APPROVED");
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"pending1\",\"password\":\"secret123\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("vamsi"))
-                .andExpect(jsonPath("$.role").value("USER"))
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.role").value("USER"));
     }
 
     @Test
     void loginRejectsWrongPassword() throws Exception {
         String hash = authTokenService.hashPassword("secret123");
-        AppUser user = new AppUser(1L, "vamsi", hash, "USER");
+        AppUser user = new AppUser(1L, "vamsi", hash, "USER", "APPROVED");
         when(appUserRepository.findByUsernameIgnoreCase("vamsi")).thenReturn(Optional.of(user));
-
-        String body = "{\"username\":\"vamsi\",\"password\":\"wrongpass\"}";
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content("{\"username\":\"vamsi\",\"password\":\"wrongpass\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminEndpointsAllowApprovingUsersAndBlockNonAdmin() throws Exception {
+        AppUser pending = new AppUser(2L, "student_user", "hash", "USER", "PENDING");
+        when(appUserRepository.findAllByOrderByIdDesc()).thenReturn(List.of(pending));
+        when(appUserRepository.findById(2L)).thenReturn(Optional.of(pending));
+        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        // USER role is forbidden
+        mockMvc.perform(get("/api/admin/users")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, "regular")
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "USER"))
+                .andExpect(status().isForbidden());
+
+        // ADMIN can list and approve
+        mockMvc.perform(get("/api/admin/users")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, "admin")
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("PENDING"));
+
+        mockMvc.perform(put("/api/admin/users/2/approve")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, "admin")
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("APPROVED"));
     }
 
     @Test

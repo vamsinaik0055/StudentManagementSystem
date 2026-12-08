@@ -65,7 +65,7 @@ class StudentControllerTest {
     @Test
     void getStudentsReturnsPageForAuthenticatedUser() throws Exception {
         Student student = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", "9876543210", "Java", "CSE", 22);
-        when(studentService.getStudents(0, 5, null, "vamsi"))
+        when(studentService.getStudents(0, 5, null, "vamsi", "ADMIN"))
                 .thenReturn(new PageImpl<>(List.of(student), PageRequest.of(0, 5), 1));
 
         mockMvc.perform(get("/api/students")
@@ -122,7 +122,7 @@ class StudentControllerTest {
     @Test
     void updateStudentReturnsUpdatedStudent() throws Exception {
         Student updated = new Student(1L, "Vamsi", "Updated", "vamsi@example.com", "9876543210", "React", "IT", 23);
-        when(studentService.updateStudent(eq(1L), any(Student.class), eq("vamsi"))).thenReturn(updated);
+        when(studentService.updateStudent(eq(1L), any(Student.class), eq("vamsi"), eq("ADMIN"))).thenReturn(updated);
 
         String validJson = "{\"firstName\":\"Vamsi\",\"lastName\":\"Updated\",\"email\":\"vamsi@example.com\",\"phone\":\"9876543210\",\"course\":\"React\",\"department\":\"IT\",\"age\":23}";
 

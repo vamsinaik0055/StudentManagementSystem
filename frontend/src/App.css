@@ -775,6 +775,100 @@
   text-decoration: underline;
 }
 
+.stats-grid.three-cols {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stat-card-link {
+  transition: 0.2s;
+}
+
+.stat-card-link:hover {
+  border-color: #2563eb;
+  transform: translateY(-1px);
+}
+
+.stat-icon.amber {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.owner-badge {
+  background: #f1f5f9;
+  color: #334155;
+  padding: 4px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.self-tag {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-badge.approved {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.status-badge.pending {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.status-badge.rejected {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.allow-btn,
+.block-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.allow-btn {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.allow-btn:hover {
+  background: #bbf7d0;
+}
+
+.block-btn {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.block-btn:hover {
+  background: #fef3c7;
+}
+
+.allow-btn:disabled,
+.block-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* RESPONSIVE DESIGN */
 
 @media (max-width: 900px) {
@@ -843,7 +937,8 @@
     flex-direction: column;
   }
 
-  .stats-grid {
+  .stats-grid,
+  .stats-grid.three-cols {
     grid-template-columns: 1fr;
   }
 

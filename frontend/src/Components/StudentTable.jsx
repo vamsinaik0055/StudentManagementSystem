@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 
-function StudentTable({ students = [], onDelete, deletingId = null, canDelete = true }) {
+function StudentTable({
+  students = [],
+  onDelete,
+  deletingId = null,
+  canDelete = true,
+  showOwner = false,
+}) {
   const list = Array.isArray(students) ? students : [];
 
   if (list.length === 0) {
@@ -29,6 +35,7 @@ function StudentTable({ students = [], onDelete, deletingId = null, canDelete = 
             <th>Course</th>
             <th>Department</th>
             <th>Age</th>
+            {showOwner && <th>Added By</th>}
             <th>Actions</th>
           </tr>
         </thead>
@@ -61,6 +68,14 @@ function StudentTable({ students = [], onDelete, deletingId = null, canDelete = 
               </td>
 
               <td>{student.age ?? "—"}</td>
+
+              {showOwner && (
+                <td>
+                  <span className="owner-badge">
+                    {student.ownerUsername || "Admin"}
+                  </span>
+                </td>
+              )}
 
               <td>
                 <div className="action-buttons">

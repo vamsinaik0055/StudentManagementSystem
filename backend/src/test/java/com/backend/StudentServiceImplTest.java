@@ -52,16 +52,30 @@ class StudentServiceImplTest {
     }
 
     @Test
-    void addStudent_incrementsMaxIdSequentially() {
-        Student input = new Student(null, "Second", "User", "second@example.com", null, null, null, 20);
-        when(studentRepository.existsByEmailIgnoreCaseAndOwnerUsernameIgnoreCase("second@example.com", "vamsi")).thenReturn(false);
-        when(studentRepository.findMaxId()).thenReturn(1L);
-        when(studentRepository.save(any(Student.class))).thenAnswer(inv -> inv.getArgument(0));
+    void getStudents_adminSeesAllStudentsAcrossUsers() {
+        Student s1 = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", null, null, "CSE", 22);
+        s1.setOwnerUsername("user1");
+        Student s2 = new Student(2L, "Ravi", "Kumar", "ravi@example.com", null, null, "ECE", 21);
+        s2.setOwnerUsername("user2");
+        when(studentRepository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(s2, s1)));
 
-        Student saved = studentService.addStudent(input, "vamsi");
+        Page<Student> result = studentService.getStudents(0, 5, null, "admin1", "ADMIN");
 
-        assertEquals(2L, saved.getId());
-        assertEquals("vamsi", saved.getOwnerUsername());
+        assertEquals(2, result.getTotalElements());
+        verify(studentRepository, times(1)).findAll(any(Pageable.class));
+        verify(studentRepository, never()).findByOwnerUsernameIgnoreCase(any(), any());
+    }
+
+    @Test
+    void getStudents_userSeesOnlyOwnStudents() {
+        Student s1 = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", null, null, "CSE", 22);
+        when(studentRepository.findByOwnerUsernameIgnoreCase(eq("user1"), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(s1)));
+
+        Page<Student> result = studentService.getStudents(0, 5, null, "user1", "USER");
+
+        assertEquals(1, result.getTotalElements());
+        verify(studentRepository, never()).findAll(any(Pageable.class));
     }
 
     @Test
@@ -76,12 +90,19 @@ class StudentServiceImplTest {
     }
 
     @Test
-    void getStudentById_otherOwnerThrows404() {
+    void getStudentById_otherUserThrows404ForUserRoleButAdminCanAccess() {
+        Student s = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", null, null, "CSE", 22);
+        s.setOwnerUsername("user1");
+
         when(studentRepository.findByIdAndOwnerUsernameIgnoreCase(1L, "other")).thenReturn(Optional.empty());
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(s));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> studentService.getStudentById(1L, "other"));
+                () -> studentService.getStudentById(1L, "other", "USER"));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+
+        Student foundByAdmin = studentService.getStudentById(1L, "admin1", "ADMIN");
+        assertEquals("Vamsi", foundByAdmin.getFirstName());
     }
 
     @Test
@@ -95,7 +116,7 @@ class StudentServiceImplTest {
                 .thenReturn(false);
         when(studentRepository.save(any(Student.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Student result = studentService.updateStudent(1L, update, "vamsi");
+        Student result = studentService.updateStudent(1L, update, "vamsi", "USER");
 
         assertEquals("New", result.getFirstName());
         assertEquals("Student", result.getLastName());
@@ -113,18 +134,18 @@ class StudentServiceImplTest {
     }
 
     @Test
-    void deleteAllStudents_adminDeletesOnlyOwnRecords() {
-        studentService.deleteAllStudents("vamsi", "ADMIN");
-        verify(studentRepository, times(1)).deleteByOwnerUsernameIgnoreCase("vamsi");
+    void deleteAllStudents_adminDeletesAllInBatch() {
+        studentService.deleteAllStudents("admin1", "ADMIN");
+        verify(studentRepository, times(1)).deleteAllInBatch();
     }
 
     @Test
-    void getStudents_usesOwnerScopedSearchWhenProvided() {
+    void getStudents_usesOwnerScopedSearchForUser() {
         Student s = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", null, null, "CSE", 22);
         Page<Student> page = new PageImpl<>(List.of(s));
         when(studentRepository.searchByOwner(eq("vamsi"), eq("vamsi"), any(Pageable.class))).thenReturn(page);
 
-        Page<Student> result = studentService.getStudents(0, 5, " vamsi ", "vamsi");
+        Page<Student> result = studentService.getStudents(0, 5, " vamsi ", "vamsi", "USER");
 
         assertEquals(1, result.getTotalElements());
         verify(studentRepository, never()).findByOwnerUsernameIgnoreCase(any(), any());
@@ -133,7 +154,7 @@ class StudentServiceImplTest {
     @Test
     void getStudents_invalidPageThrowsBadRequest() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> studentService.getStudents(-1, 5, null, "vamsi"));
+                () -> studentService.getStudents(-1, 5, null, "vamsi", "USER"));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 }

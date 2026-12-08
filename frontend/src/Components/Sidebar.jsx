@@ -4,9 +4,13 @@ import {
   LayoutDashboard,
   Users,
   UserPlus,
+  ShieldCheck,
 } from "lucide-react";
+import { useAuth } from "../context/useAuth";
 
 function Sidebar() {
+  const { isAdmin } = useAuth();
+
   return (
     <aside className="sidebar">
       <p className="sidebar-heading">MENU</p>
@@ -25,6 +29,13 @@ function Sidebar() {
         <UserPlus size={20} />
         <span>Add Student</span>
       </NavLink>
+
+      {isAdmin && (
+        <NavLink to="/users" className="sidebar-link">
+          <ShieldCheck size={20} />
+          <span>User Permissions</span>
+        </NavLink>
+      )}
     </aside>
   );
 }

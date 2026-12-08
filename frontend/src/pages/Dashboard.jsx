@@ -7,11 +7,19 @@ import {
   ArrowRight,
   RefreshCw,
   Loader2,
+  ShieldCheck,
 } from "lucide-react";
-import { getStudents, getFriendlyErrorMessage } from "../services/StudentService";
+import {
+  getStudents,
+  getPendingUserCount,
+  getFriendlyErrorMessage,
+} from "../services/StudentService";
+import { useAuth } from "../context/useAuth";
 
 function Dashboard() {
+  const { isAdmin } = useAuth();
   const [totalStudents, setTotalStudents] = useState(0);
+  const [pendingUsers, setPendingUsers] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [isWakingUp, setIsWakingUp] = useState(false);
@@ -25,10 +33,20 @@ function Dashboard() {
       if (active) setIsWakingUp(true);
     }, 3000);
 
-    getStudents(0, 1, "", controller.signal)
-      .then((response) => {
+    const requests = [getStudents(0, 1, "", controller.signal)];
+    if (isAdmin) {
+      requests.push(
+        getPendingUserCount(controller.signal).catch(() => ({ data: { pendingCount: 0 } }))
+      );
+    }
+
+    Promise.all(requests)
+      .then(([studentsRes, pendingRes]) => {
         if (!active) return;
-        setTotalStudents(response.data?.totalElements ?? 0);
+        setTotalStudents(studentsRes.data?.totalElements ?? 0);
+        if (pendingRes) {
+          setPendingUsers(pendingRes.data?.pendingCount ?? 0);
+        }
         setError("");
       })
       .catch((err) => {
@@ -51,7 +69,7 @@ function Dashboard() {
       clearTimeout(wakeTimer);
       controller.abort();
     };
-  }, [retryCount]);
+  }, [isAdmin, retryCount]);
 
   const handleRetry = () => {
     setLoading(true);
@@ -65,7 +83,11 @@ function Dashboard() {
       <div className="page-header">
         <div>
           <h1>Dashboard</h1>
-          <p>Welcome to your Student Management System.</p>
+          <p>
+            {isAdmin
+              ? "Admin overview of all enrolled students and user approvals."
+              : "Welcome to your Student Management System."}
+          </p>
         </div>
       </div>
 
@@ -78,14 +100,14 @@ function Dashboard() {
         </div>
       )}
 
-      <div className="stats-grid">
+      <div className={`stats-grid ${isAdmin ? "three-cols" : ""}`}>
         <div className="stat-card">
           <div className="stat-icon blue">
             <Users size={25} />
           </div>
 
           <div>
-            <p>Total Students</p>
+            <p>{isAdmin ? "All Enrolled Students" : "My Students"}</p>
             <h2>
               {loading ? (
                 <span className="inline-loader">
@@ -118,14 +140,28 @@ function Dashboard() {
             </h2>
           </div>
         </div>
+
+        {isAdmin && (
+          <Link to="/users" className="stat-card stat-card-link">
+            <div className="stat-icon amber">
+              <ShieldCheck size={25} />
+            </div>
+
+            <div>
+              <p>Pending User Approvals</p>
+              <h2>{loading ? "..." : pendingUsers}</h2>
+            </div>
+          </Link>
+        )}
       </div>
 
       <div className="welcome-card">
         <h2>Manage Your Students</h2>
 
         <p>
-          Add new students, update student information,
-          search records and manage your student database.
+          {isAdmin
+            ? "View all students added across enrolled user accounts, approve new user registrations, and manage records."
+            : "Add new students, update student information, search records and manage your enrolled students."}
         </p>
 
         <div className="welcome-actions">
@@ -138,6 +174,13 @@ function Dashboard() {
             <UserPlus size={18} />
             Add Student
           </Link>
+
+          {isAdmin && (
+            <Link to="/users" className="secondary-btn">
+              <ShieldCheck size={18} />
+              User Permissions ({pendingUsers})
+            </Link>
+          )}
         </div>
       </div>
 
@@ -147,7 +190,7 @@ function Dashboard() {
         <Link to="/students" className="quick-link">
           <span>
             <Users size={19} />
-            View all student records
+            {isAdmin ? "View all enrolled student records" : "View all student records"}
           </span>
           <ArrowRight size={19} />
         </Link>
@@ -159,6 +202,16 @@ function Dashboard() {
           </span>
           <ArrowRight size={19} />
         </Link>
+
+        {isAdmin && (
+          <Link to="/users" className="quick-link">
+            <span>
+              <ShieldCheck size={19} />
+              Approve or block user accounts
+            </span>
+            <ArrowRight size={19} />
+          </Link>
+        )}
       </div>
     </div>
   );

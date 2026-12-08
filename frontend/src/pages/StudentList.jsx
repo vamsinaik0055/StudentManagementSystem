@@ -274,6 +274,7 @@ function StudentList() {
               onDelete={handleDelete}
               deletingId={deletingId}
               canDelete={isAdmin}
+              showOwner={isAdmin}
             />
 
             <Pagination

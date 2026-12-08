@@ -29,17 +29,21 @@ public class AppUser {
     @Column(nullable = false, length = 20)
     private String role;
 
+    @Column(nullable = false, length = 20)
+    private String status = "PENDING";
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     public AppUser() {
     }
 
-    public AppUser(Long id, String username, String passwordHash, String role) {
+    public AppUser(Long id, String username, String passwordHash, String role, String status) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.status = status;
         this.createdAt = Instant.now();
     }
 
@@ -73,6 +77,14 @@ public class AppUser {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public Instant getCreatedAt() {

@@ -7,9 +7,9 @@ public interface StudentService {
 
     Student addStudent(Student student, String username);
 
-    Student getStudentById(Long id, String username);
+    Student getStudentById(Long id, String username, String role);
 
-    Student updateStudent(Long id, Student student, String username);
+    Student updateStudent(Long id, Student student, String username, String role);
 
     void deleteStudent(Long id, String username, String role);
 
@@ -19,6 +19,7 @@ public interface StudentService {
             int page,
             int size,
             String search,
-            String username
+            String username,
+            String role
     );
 }

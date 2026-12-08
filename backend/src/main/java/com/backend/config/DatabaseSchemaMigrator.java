@@ -21,7 +21,7 @@ public class DatabaseSchemaMigrator implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Drop legacy global unique index on students.email so separate accounts can each store students independently
+        // Drop legacy global unique index on students.email and ensure existing app_users have a valid status
         try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement()) {
             List<String> legacyIndexes = new ArrayList<>();
@@ -36,6 +36,12 @@ public class DatabaseSchemaMigrator implements CommandLineRunner {
             }
             for (String indexName : legacyIndexes) {
                 stmt.execute("ALTER TABLE students DROP INDEX `" + indexName.replace("`", "") + "`");
+            }
+            try {
+                stmt.executeUpdate(
+                        "UPDATE app_users SET status = 'APPROVED' WHERE status IS NULL OR status = ''");
+            } catch (Exception ignored) {
+                // Safe no-op if app_users does not exist yet
             }
         } catch (Exception ignored) {
             // Safe no-op if index does not exist or database is unavailable during tests

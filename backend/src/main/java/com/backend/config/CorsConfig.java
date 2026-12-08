@@ -27,7 +27,7 @@ public class CorsConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         if (authInterceptor != null) {
             registry.addInterceptor(authInterceptor)
-                    .addPathPatterns("/api/students", "/api/students/**");
+                    .addPathPatterns("/api/students", "/api/students/**", "/api/admin/**");
         }
     }
 }

@@ -36,6 +36,10 @@ public class StudentServiceImpl implements StudentService {
         return value == null ? "" : value.trim();
     }
 
+    private boolean isAdmin(String role) {
+        return "ADMIN".equalsIgnoreCase(role);
+    }
+
     private void normalizeAndValidate(Student student) {
         if (student == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Student data is required");
@@ -57,7 +61,7 @@ public class StudentServiceImpl implements StudentService {
     }
 
     private void requireAdmin(String role) {
-        if (!"ADMIN".equalsIgnoreCase(role)) {
+        if (!isAdmin(role)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only ADMIN role can delete student records"
@@ -86,7 +90,15 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
-    public Student getStudentById(Long id, String username) {
+    public Student getStudentById(Long id, String username, String role) {
+        if (isAdmin(role)) {
+            return studentRepository.findById(id)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND,
+                            "Student not found"
+                    ));
+        }
+
         return studentRepository.findByIdAndOwnerUsernameIgnoreCase(id, username)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -95,15 +107,19 @@ public class StudentServiceImpl implements StudentService {
     }
 
     @Override
-    public Student updateStudent(Long id, Student student, String username) {
-        Student existingStudent = getStudentById(id, username);
+    public Student updateStudent(Long id, Student student, String username, String role) {
+        Student existingStudent = getStudentById(id, username, role);
         normalizeAndValidate(student);
 
+        String targetOwner = existingStudent.getOwnerUsername() != null
+                ? existingStudent.getOwnerUsername()
+                : username;
+
         if (studentRepository.existsByEmailIgnoreCaseAndOwnerUsernameIgnoreCaseAndIdNot(
-                student.getEmail(), username, id)) {
+                student.getEmail(), targetOwner, id)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "Email already exists in your records"
+                    "Email already exists in records"
             );
         }
 
@@ -122,7 +138,7 @@ public class StudentServiceImpl implements StudentService {
     @Transactional
     public void deleteStudent(Long id, String username, String role) {
         requireAdmin(role);
-        Student student = getStudentById(id, username);
+        Student student = getStudentById(id, username, role);
         studentRepository.delete(student);
     }
 
@@ -130,8 +146,8 @@ public class StudentServiceImpl implements StudentService {
     @Transactional
     public void deleteAllStudents(String username, String role) {
         requireAdmin(role);
-        studentRepository.deleteByOwnerUsernameIgnoreCase(username);
-        if (studentRepository.count() == 0 && entityManager != null) {
+        studentRepository.deleteAllInBatch();
+        if (entityManager != null) {
             try {
                 entityManager.createNativeQuery("ALTER TABLE students AUTO_INCREMENT = 1").executeUpdate();
             } catch (Exception ignored) {
@@ -145,7 +161,8 @@ public class StudentServiceImpl implements StudentService {
             int page,
             int size,
             String search,
-            String username) {
+            String username,
+            String role) {
 
         if (page < 0 || size < 1 || size > 100) {
             throw new ResponseStatusException(
@@ -160,11 +177,19 @@ public class StudentServiceImpl implements StudentService {
                 Sort.by("id").descending()
         );
 
-        if (search == null || search.trim().isEmpty()) {
-            return studentRepository.findByOwnerUsernameIgnoreCase(username, pageable);
+        String keyword = (search == null) ? "" : search.trim();
+
+        // ADMIN views all students across all enrolled users; USER views only their own
+        if (isAdmin(role)) {
+            if (keyword.isEmpty()) {
+                return studentRepository.findAll(pageable);
+            }
+            return studentRepository.searchAll(keyword, pageable);
         }
 
-        String keyword = search.trim();
+        if (keyword.isEmpty()) {
+            return studentRepository.findByOwnerUsernameIgnoreCase(username, pageable);
+        }
         return studentRepository.searchByOwner(username, keyword, pageable);
     }
 }

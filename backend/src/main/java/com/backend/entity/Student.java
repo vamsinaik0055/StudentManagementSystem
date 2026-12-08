@@ -1,6 +1,5 @@
 package com.backend.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -38,7 +37,6 @@ public class Student {
     @Max(value = 120, message = "Age must be at most 120")
     private Integer age;
 
-    @JsonIgnore
     @Column(name = "owner_username")
     private String ownerUsername;
 
