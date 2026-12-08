@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Loader2,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import {
   getStudents,
@@ -212,6 +213,14 @@ function Dashboard() {
             <ArrowRight size={19} />
           </Link>
         )}
+
+        <Link to="/change-password" className="quick-link">
+          <span>
+            <KeyRound size={19} />
+            Change your account password
+          </span>
+          <ArrowRight size={19} />
+        </Link>
       </div>
     </div>
   );

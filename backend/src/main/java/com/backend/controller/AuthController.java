@@ -2,7 +2,9 @@ package com.backend.controller;
 
 import com.backend.entity.AppUser;
 import com.backend.repository.AppUserRepository;
+import com.backend.security.AuthInterceptor;
 import com.backend.security.AuthTokenService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -70,6 +72,13 @@ public class AuthController {
             @NotBlank(message = "Username is required")
             String username,
 
+            @NotBlank(message = "New password is required")
+            @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
+            String newPassword
+    ) {
+    }
+
+    public record ChangePasswordRequest(
             @NotBlank(message = "New password is required")
             @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
             String newPassword
@@ -212,6 +221,37 @@ public class AuthController {
                 "username", user.getUsername(),
                 "message", "Password changed successfully for " + user.getUsername()
                         + "! You can now log in with your new password."
+        ));
+    }
+
+    @PutMapping("/change-password")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> changePasswordAfterLogin(
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest httpRequest) {
+
+        Object attr = httpRequest.getAttribute(AuthInterceptor.ATTR_USERNAME);
+        if (attr == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please log in first");
+        }
+
+        AppUser user = appUserRepository.findByUsernameIgnoreCase(attr.toString())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Account not found"
+                ));
+
+        user.setPasswordHash(authTokenService.hashPassword(request.newPassword()));
+        if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
+            user.setRole("ADMIN");
+            user.setStatus("APPROVED");
+        }
+        appUserRepository.save(user);
+
+        return ResponseEntity.ok(Map.of(
+                "username", user.getUsername(),
+                "message", "Password updated successfully for " + user.getUsername()
+                        + "! Your username remains unchanged."
         ));
     }
 

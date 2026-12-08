@@ -277,4 +277,23 @@ class AuthControllerTest {
         assertEquals("ADMIN", primaryAdmin.getRole());
         assertEquals("APPROVED", primaryAdmin.getStatus());
     }
+
+    @Test
+    void authenticatedUserCanChangePasswordAfterLoginKeepingSameUsername() throws Exception {
+        AppUser user = new AppUser(5L, "lakshmi", authTokenService.hashPassword("oldpass"), "USER", "APPROVED");
+        when(appUserRepository.findByUsernameIgnoreCase("lakshmi")).thenReturn(Optional.of(user));
+        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(put("/api/auth/change-password")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, "lakshmi")
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newPassword\":\"updatedPass9\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("lakshmi"));
+
+        assertTrue(authTokenService.verifyPassword("updatedPass9", user.getPasswordHash()));
+        assertEquals("lakshmi", user.getUsername());
+        assertEquals("USER", user.getRole());
+    }
 }

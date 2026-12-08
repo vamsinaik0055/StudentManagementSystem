@@ -84,6 +84,13 @@ const AuthAPI = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+const AuthenticatedAuthAPI = axios.create({
+  baseURL: AUTH_BASE_URL,
+  timeout: 65000,
+  headers: { "Content-Type": "application/json" },
+});
+attachAuthInterceptors(AuthenticatedAuthAPI);
+
 const isRetryableError = (err) => {
   if (!err || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
     return false;
@@ -154,6 +161,9 @@ export const checkForgotPassword = (username) =>
 
 export const resetForgottenPassword = (payload) =>
   AuthAPI.post("/forgot-password/reset", payload);
+
+export const changeOwnPassword = (newPassword) =>
+  AuthenticatedAuthAPI.put("/change-password", { newPassword });
 
 export const getStudents = (page = 0, size = 5, search = "", signal) => {
   const params = { page, size };

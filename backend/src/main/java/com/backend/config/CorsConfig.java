@@ -30,7 +30,8 @@ public class CorsConfig implements WebMvcConfigurer {
                     .addPathPatterns(
                             "/api/students",
                             "/api/students/**",
-                            "/api/admin/**"
+                            "/api/admin/**",
+                            "/api/auth/change-password"
                     );
         }
     }

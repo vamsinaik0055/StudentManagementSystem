@@ -767,6 +767,9 @@
 }
 
 .success-message {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   background: #ecfdf5;
   color: #065f46;
   border: 1px solid #a7f3d0;
