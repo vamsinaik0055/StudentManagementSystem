@@ -20,6 +20,7 @@ const initialForm = {
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_PATTERN = /^\d{1,10}$/;
 
 function StudentForm() {
   const { id } = useParams();
@@ -94,10 +95,12 @@ function StudentForm() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    const nextValue =
+      name === "phone" ? value.replace(/\D/g, "").slice(0, 10) : value;
 
     setForm((previousForm) => ({
       ...previousForm,
-      [name]: value,
+      [name]: nextValue,
     }));
   };
 
@@ -116,6 +119,12 @@ function StudentForm() {
 
     if (!EMAIL_PATTERN.test(email)) {
       setError("Please enter a valid email address.");
+      return;
+    }
+
+    const phone = form.phone.trim();
+    if (phone && !PHONE_PATTERN.test(phone)) {
+      setError("Phone number must contain 1 to 10 digits only.");
       return;
     }
 
@@ -273,10 +282,14 @@ function StudentForm() {
               <label>Phone</label>
               <input
                 type="tel"
+                inputMode="numeric"
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                placeholder="Enter phone number"
+                placeholder="Enter 1 to 10 digits"
+                maxLength={10}
+                pattern="[0-9]{1,10}"
+                title="Phone number must be 1 to 10 digits only"
               />
             </div>
 

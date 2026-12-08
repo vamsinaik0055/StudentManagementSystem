@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 @Entity
 @Table(name = "students")
@@ -26,6 +27,7 @@ public class Student {
     @Column(nullable = false, unique = true)
     private String email;
 
+    @Pattern(regexp = "^$|^[0-9]{1,10}$", message = "Phone number must contain 1 to 10 digits only")
     private String phone;
     private String course;
     private String department;

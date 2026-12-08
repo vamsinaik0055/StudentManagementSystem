@@ -79,6 +79,17 @@ class StudentControllerTest {
     }
 
     @Test
+    void addStudentRejectsInvalidPhoneNumber() throws Exception {
+        String invalidPhoneJson = "{\"firstName\":\"Vamsi\",\"lastName\":\"Naik\",\"email\":\"vamsi@example.com\",\"phone\":\"12345678901\"}";
+
+        mockMvc.perform(post("/api/students")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidPhoneJson))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Phone number must contain 1 to 10 digits only"));
+    }
+
+    @Test
     void addStudentReturnsCreatedStudent() throws Exception {
         Student saved = new Student(1L, "Vamsi", "Naik", "vamsi@example.com", "9876543210", "Java", "CSE", 22);
         when(studentService.addStudent(any(Student.class))).thenReturn(saved);
