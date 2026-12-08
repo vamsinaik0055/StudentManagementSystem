@@ -170,6 +170,9 @@ export const deleteAllStudents = () => API.delete("");
 export const getAdminUsers = (signal) =>
   withColdStartRetry(() => AdminAPI.get("", { signal }), signal);
 
+export const getUserStudents = (userId, signal) =>
+  withColdStartRetry(() => AdminAPI.get(`/${userId}/students`, { signal }), signal);
+
 export const getPendingUserCount = (signal) =>
   withColdStartRetry(() => AdminAPI.get("/pending-count", { signal }), signal);
 

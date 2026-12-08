@@ -3,8 +3,10 @@ package com.backend;
 import com.backend.controller.AdminUserController;
 import com.backend.controller.AuthController;
 import com.backend.entity.AppUser;
+import com.backend.entity.Student;
 import com.backend.exception.GlobalExceptionHandler;
 import com.backend.repository.AppUserRepository;
+import com.backend.repository.StudentRepository;
 import com.backend.security.AuthInterceptor;
 import com.backend.security.AuthTokenService;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +39,9 @@ class AuthControllerTest {
 
     @Mock
     private AppUserRepository appUserRepository;
+
+    @Mock
+    private StudentRepository studentRepository;
 
     @Spy
     private AuthTokenService authTokenService = new AuthTokenService("test-jwt-secret-key-2026");
@@ -148,6 +153,23 @@ class AuthControllerTest {
                         .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("APPROVED"));
+    }
+
+    @Test
+    void adminCanFetchStudentsForSpecificUser() throws Exception {
+        AppUser user = new AppUser(2L, "mahendra", "hash", "USER", "APPROVED");
+        Student s = new Student(1L, "Ravi", "Kumar", "ravi@example.com", "9876543210", "Java", "CSE", 21);
+        s.setOwnerUsername("mahendra");
+
+        when(appUserRepository.findById(2L)).thenReturn(Optional.of(user));
+        when(studentRepository.findByOwnerUsernameIgnoreCaseOrderByIdDesc("mahendra")).thenReturn(List.of(s));
+
+        mockMvc.perform(get("/api/admin/users/2/students")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, "admin")
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.username").value("mahendra"))
+                .andExpect(jsonPath("$.students[0].firstName").value("Ravi"));
     }
 
     @Test

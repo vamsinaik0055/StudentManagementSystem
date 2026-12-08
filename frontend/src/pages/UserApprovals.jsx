@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Check,
   Ban,
@@ -6,12 +7,16 @@ import {
   RefreshCw,
   Loader2,
   ShieldCheck,
+  Users,
+  Pencil,
+  X,
 } from "lucide-react";
 import {
   approveUser,
   deleteUserAccount,
   getAdminUsers,
   getFriendlyErrorMessage,
+  getUserStudents,
   rejectUser,
 } from "../services/StudentService";
 import { useAuth } from "../context/useAuth";
@@ -26,6 +31,11 @@ function UserApprovals() {
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [userStudents, setUserStudents] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(false);
+  const [studentsError, setStudentsError] = useState("");
 
   useEffect(() => {
     if (!notice) return;
@@ -59,14 +69,65 @@ function UserApprovals() {
     };
   }, [refreshKey]);
 
+  useEffect(() => {
+    if (!selectedUser?.id) return;
+
+    const controller = new AbortController();
+    let active = true;
+
+    getUserStudents(selectedUser.id, controller.signal)
+      .then((response) => {
+        if (!active) return;
+        setUserStudents(
+          Array.isArray(response.data?.students) ? response.data.students : []
+        );
+        setStudentsError("");
+      })
+      .catch((err) => {
+        if (!active || err.name === "CanceledError" || err.code === "ERR_CANCELED") {
+          return;
+        }
+        setStudentsError(
+          getFriendlyErrorMessage(err, "Unable to load students for this user.")
+        );
+      })
+      .finally(() => {
+        if (active) setStudentsLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [selectedUser]);
+
+  const handleSelectUser = (u) => {
+    if (selectedUser?.id === u.id) {
+      setSelectedUser(null);
+      setUserStudents([]);
+      setStudentsError("");
+      return;
+    }
+    setSelectedUser(u);
+    setUserStudents([]);
+    setStudentsError("");
+    setStudentsLoading(true);
+  };
+
   const handleRefresh = () => {
     setLoading(true);
     setError("");
     setActionError("");
     setRefreshKey((prev) => prev + 1);
+    if (selectedUser) {
+      setStudentsLoading(true);
+      setStudentsError("");
+      setSelectedUser({ ...selectedUser });
+    }
   };
 
-  const handleApprove = async (u) => {
+  const handleApprove = async (e, u) => {
+    e.stopPropagation();
     try {
       setBusyId(u.id);
       setActionError("");
@@ -80,7 +141,8 @@ function UserApprovals() {
     }
   };
 
-  const handleReject = async (u) => {
+  const handleReject = async (e, u) => {
+    e.stopPropagation();
     try {
       setBusyId(u.id);
       setActionError("");
@@ -94,13 +156,18 @@ function UserApprovals() {
     }
   };
 
-  const handleDelete = async (u) => {
+  const handleDelete = async (e, u) => {
+    e.stopPropagation();
     if (!window.confirm(`Delete account "${u.username}"?`)) return;
     try {
       setBusyId(u.id);
       setActionError("");
       await deleteUserAccount(u.id);
       setNotice(`Deleted user "${u.username}".`);
+      if (selectedUser?.id === u.id) {
+        setSelectedUser(null);
+        setUserStudents([]);
+      }
       setRefreshKey((prev) => prev + 1);
     } catch (err) {
       setActionError(getFriendlyErrorMessage(err, "Unable to delete user."));
@@ -117,8 +184,8 @@ function UserApprovals() {
         <div>
           <h1>User Permissions</h1>
           <p>
-            Allow or block registered accounts. Approved users can log in and their
-            enrolled students will appear under Admin.
+            Click any user account to view the students created inside that user&apos;s
+            account, or allow/block access.
           </p>
         </div>
 
@@ -168,6 +235,7 @@ function UserApprovals() {
                   <th>ID</th>
                   <th>Username</th>
                   <th>Role</th>
+                  <th>Enrolled Students</th>
                   <th>Permission Status</th>
                   <th>Actions</th>
                 </tr>
@@ -176,17 +244,38 @@ function UserApprovals() {
                 {users.map((u) => {
                   const isSelf =
                     currentUser?.username?.toLowerCase() === u.username?.toLowerCase();
+                  const isSelected = selectedUser?.id === u.id;
+                  const count = u.studentCount ?? 0;
+
                   return (
-                    <tr key={u.id}>
+                    <tr
+                      key={u.id}
+                      className={`clickable-user-row ${isSelected ? "selected-user-row" : ""}`}
+                      onClick={() => handleSelectUser(u)}
+                      title="Click to view students created by this user"
+                    >
                       <td>{u.id}</td>
                       <td>
-                        <strong>{u.username}</strong>
+                        <strong className="user-link-text">{u.username}</strong>
                         {isSelf && <span className="self-tag"> (You)</span>}
                       </td>
                       <td>
                         <span className={`role-badge ${u.role.toLowerCase()}`}>
                           {u.role}
                         </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={`view-students-btn ${isSelected ? "active" : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectUser(u);
+                          }}
+                        >
+                          <Users size={14} />
+                          {count} student{count === 1 ? "" : "s"}
+                        </button>
                       </td>
                       <td>
                         <span className={`status-badge ${u.status.toLowerCase()}`}>
@@ -204,7 +293,7 @@ function UserApprovals() {
                               type="button"
                               className="allow-btn"
                               disabled={busyId === u.id}
-                              onClick={() => handleApprove(u)}
+                              onClick={(e) => handleApprove(e, u)}
                               title="Allow this user to log in"
                             >
                               <Check size={15} />
@@ -217,7 +306,7 @@ function UserApprovals() {
                               type="button"
                               className="block-btn"
                               disabled={busyId === u.id}
-                              onClick={() => handleReject(u)}
+                              onClick={(e) => handleReject(e, u)}
                               title="Block this user"
                             >
                               <Ban size={15} />
@@ -230,7 +319,7 @@ function UserApprovals() {
                               type="button"
                               className="delete-btn"
                               disabled={busyId === u.id}
-                              onClick={() => handleDelete(u)}
+                              onClick={(e) => handleDelete(e, u)}
                               title="Delete account"
                             >
                               <Trash2 size={16} />
@@ -246,6 +335,102 @@ function UserApprovals() {
           </div>
         )}
       </div>
+
+      {selectedUser && (
+        <div className="table-card user-students-card">
+          <div className="table-toolbar">
+            <div>
+              <h3>
+                Students Created by &ldquo;{selectedUser.username}&rdquo;
+              </h3>
+              <p>
+                Role: {selectedUser.role} · {userStudents.length} student
+                {userStudents.length === 1 ? "" : "s"} found
+              </p>
+            </div>
+
+            <button
+              type="button"
+              className="secondary-btn close-panel-btn"
+              onClick={() => {
+                setSelectedUser(null);
+                setUserStudents([]);
+                setStudentsError("");
+              }}
+            >
+              <X size={16} />
+              Close
+            </button>
+          </div>
+
+          {studentsLoading ? (
+            <div className="message loading-box">
+              <Loader2 size={24} className="spin" />
+              <span>Loading students for {selectedUser.username}...</span>
+            </div>
+          ) : studentsError ? (
+            <div className="error-message">{studentsError}</div>
+          ) : userStudents.length === 0 ? (
+            <div className="empty-state">
+              <h3>No students added yet</h3>
+              <p>
+                {selectedUser.username} has not added any student details yet.
+              </p>
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="student-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Student Name</th>
+                    <th>Email</th>
+                    <th>Phone</th>
+                    <th>Course</th>
+                    <th>Department</th>
+                    <th>Age</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {userStudents.map((student) => (
+                    <tr key={student.id}>
+                      <td>{student.id}</td>
+                      <td>
+                        <strong>
+                          {student.firstName} {student.lastName}
+                        </strong>
+                      </td>
+                      <td>{student.email}</td>
+                      <td>{student.phone || "—"}</td>
+                      <td>{student.course || "—"}</td>
+                      <td>
+                        {student.department ? (
+                          <span className="department-badge">
+                            {student.department}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>{student.age ?? "—"}</td>
+                      <td>
+                        <Link
+                          to={`/students/edit/${student.id}`}
+                          className="edit-btn"
+                          title="Edit student"
+                        >
+                          <Pencil size={17} />
+                        </Link>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -869,6 +869,48 @@
   cursor: not-allowed;
 }
 
+.clickable-user-row {
+  cursor: pointer;
+}
+
+.selected-user-row {
+  background: #eff6ff !important;
+}
+
+.user-link-text {
+  color: #1e40af;
+}
+
+.view-students-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #dbe1ea;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.view-students-btn:hover,
+.view-students-btn.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
+.user-students-card {
+  margin-top: 24px;
+}
+
+.close-panel-btn {
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
 /* RESPONSIVE DESIGN */
 
 @media (max-width: 900px) {

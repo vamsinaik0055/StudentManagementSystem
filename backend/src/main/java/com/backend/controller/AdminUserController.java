@@ -1,7 +1,9 @@
 package com.backend.controller;
 
 import com.backend.entity.AppUser;
+import com.backend.entity.Student;
 import com.backend.repository.AppUserRepository;
+import com.backend.repository.StudentRepository;
 import com.backend.security.AuthInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +35,19 @@ public class AdminUserController {
     @Autowired
     private AppUserRepository appUserRepository;
 
+    @Autowired(required = false)
+    private StudentRepository studentRepository;
+
+    public record AdminUserSummary(
+            Long id,
+            String username,
+            String role,
+            String status,
+            Instant createdAt,
+            long studentCount
+    ) {
+    }
+
     private String requireAdminUsername(HttpServletRequest request) {
         Object role = request.getAttribute(AuthInterceptor.ATTR_ROLE);
         Object username = request.getAttribute(AuthInterceptor.ATTR_USERNAME);
@@ -44,9 +61,50 @@ public class AdminUserController {
     }
 
     @GetMapping
-    public List<AppUser> getAllUsers(HttpServletRequest request) {
+    public List<AdminUserSummary> getAllUsers(HttpServletRequest request) {
         requireAdminUsername(request);
-        return appUserRepository.findAllByOrderByIdDesc();
+        List<AppUser> users = appUserRepository.findAllByOrderByIdDesc();
+        Map<String, Long> countMap = new HashMap<>();
+        if (studentRepository != null) {
+            for (Object[] row : studentRepository.countStudentsGroupedByOwner()) {
+                if (row != null && row[0] != null && row[1] != null) {
+                    countMap.put(row[0].toString().toLowerCase(), ((Number) row[1]).longValue());
+                }
+            }
+        }
+        return users.stream()
+                .map(u -> new AdminUserSummary(
+                        u.getId(),
+                        u.getUsername(),
+                        u.getRole(),
+                        u.getStatus(),
+                        u.getCreatedAt(),
+                        countMap.getOrDefault(u.getUsername().toLowerCase(), 0L)
+                ))
+                .toList();
+    }
+
+    @GetMapping("/{id}/students")
+    public Map<String, Object> getUserStudents(@PathVariable Long id, HttpServletRequest request) {
+        requireAdminUsername(request);
+        AppUser user = appUserRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        List<Student> students = studentRepository != null
+                ? studentRepository.findByOwnerUsernameIgnoreCaseOrderByIdDesc(user.getUsername())
+                : List.of();
+
+        return Map.of(
+                "user", new AdminUserSummary(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getRole(),
+                        user.getStatus(),
+                        user.getCreatedAt(),
+                        students.size()
+                ),
+                "students", students
+        );
     }
 
     @GetMapping("/pending-count")
