@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Loader2,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import {
   getStudents,
@@ -17,7 +18,7 @@ import {
 import { useAuth } from "../context/useAuth";
 
 function Dashboard() {
-  const { isAdmin, isPrimaryAdmin } = useAuth();
+  const { isAdmin, isPrimaryAdmin, hasSecurityQuestion } = useAuth();
   const [totalStudents, setTotalStudents] = useState(0);
   const [pendingUsers, setPendingUsers] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -183,6 +184,25 @@ function Dashboard() {
           )}
         </div>
       </div>
+
+      {!hasSecurityQuestion && (
+        <div className="security-tip-banner">
+          <div className="security-tip-copy">
+            <KeyRound size={20} />
+            <div>
+              <strong>Protect your password recovery</strong>
+              <span>
+                Add a security question so you can reset a forgotten password
+                without changing your username.
+              </span>
+            </div>
+          </div>
+          <Link to="/security" className="security-tip-btn">
+            Configure Security
+            <ArrowRight size={16} />
+          </Link>
+        </div>
+      )}
 
       <div className="quick-card">
         <h3>Quick Access</h3>

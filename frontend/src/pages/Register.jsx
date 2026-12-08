@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   GraduationCap,
+  HelpCircle,
   Loader2,
   Lock,
   Shield,
@@ -16,6 +17,14 @@ import {
 import { useAuth } from "../context/useAuth";
 import { getFriendlyErrorMessage } from "../services/StudentService";
 
+const SECURITY_QUESTIONS = [
+  "What is the name of your first school?",
+  "What city were you born in?",
+  "What is your favorite childhood nickname?",
+  "What is the name of your first pet?",
+  "What is your favorite subject or book?",
+];
+
 function Register() {
   const navigate = useNavigate();
   const { register } = useAuth();
@@ -24,6 +33,8 @@ function Register() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [role, setRole] = useState("USER");
+  const [securityQuestion, setSecurityQuestion] = useState(SECURITY_QUESTIONS[0]);
+  const [securityAnswer, setSecurityAnswer] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -48,12 +59,19 @@ function Register() {
       return;
     }
 
+    if (securityAnswer.trim().length < 2) {
+      setError("Security answer must be at least 2 characters.");
+      return;
+    }
+
     try {
       setLoading(true);
       const result = await register({
         username: trimmedUser,
         password,
         role,
+        securityQuestion,
+        securityAnswer: securityAnswer.trim(),
       });
       navigate("/login", {
         replace: true,
@@ -184,6 +202,42 @@ function Register() {
                   required
                 />
               </div>
+            </div>
+
+            <div className="form-group">
+              <label>Security Question (Password Recovery) *</label>
+              <div className="input-with-icon">
+                <HelpCircle size={18} className="input-icon" />
+                <select
+                  value={securityQuestion}
+                  onChange={(e) => setSecurityQuestion(e.target.value)}
+                >
+                  {SECURITY_QUESTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label>Security Answer *</label>
+              <div className="input-with-icon">
+                <HelpCircle size={18} className="input-icon" />
+                <input
+                  type="text"
+                  value={securityAnswer}
+                  onChange={(e) => setSecurityAnswer(e.target.value)}
+                  placeholder="Answer to reset a forgotten password"
+                  autoComplete="off"
+                  minLength={2}
+                  required
+                />
+              </div>
+              <small className="role-hint">
+                Lets you reset a forgotten password anytime without changing your username.
+              </small>
             </div>
 
             <button type="submit" className="primary-btn auth-submit-btn" disabled={loading}>

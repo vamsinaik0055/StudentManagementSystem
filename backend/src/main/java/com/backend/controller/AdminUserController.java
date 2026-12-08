@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +43,9 @@ public class AdminUserController {
     @Autowired(required = false)
     private StudentRepository studentRepository;
 
+    @Autowired
+    private AuthTokenService authTokenService;
+
     public record AdminUserSummary(
             Long id,
             String username,
@@ -49,7 +53,8 @@ public class AdminUserController {
             String status,
             Instant createdAt,
             long studentCount,
-            boolean primaryAdmin
+            boolean primaryAdmin,
+            boolean passwordResetRequested
     ) {
     }
 
@@ -57,6 +62,13 @@ public class AdminUserController {
             @NotBlank(message = "Role is required")
             @Pattern(regexp = "^(ADMIN|USER)$", message = "Role must be ADMIN or USER")
             String role
+    ) {
+    }
+
+    public record AdminPasswordResetRequest(
+            @NotBlank(message = "New password is required")
+            @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
+            String newPassword
     ) {
     }
 
@@ -107,7 +119,8 @@ public class AdminUserController {
                         u.getStatus(),
                         u.getCreatedAt(),
                         countMap.getOrDefault(u.getUsername().toLowerCase(), 0L),
-                        AuthTokenService.isPrimaryAdmin(u.getUsername())
+                        AuthTokenService.isPrimaryAdmin(u.getUsername()),
+                        u.isPasswordResetRequested()
                 ))
                 .toList();
     }
@@ -130,7 +143,8 @@ public class AdminUserController {
                         user.getStatus(),
                         user.getCreatedAt(),
                         students.size(),
-                        AuthTokenService.isPrimaryAdmin(user.getUsername())
+                        AuthTokenService.isPrimaryAdmin(user.getUsername()),
+                        user.isPasswordResetRequested()
                 ),
                 "students", students
         );
@@ -176,6 +190,26 @@ public class AdminUserController {
         ensureNotProtectedPrimaryAdmin(user);
         user.setRole(body.role().trim().toUpperCase());
         return appUserRepository.save(user);
+    }
+
+    @PutMapping("/{id}/password")
+    @Transactional
+    public ResponseEntity<Map<String, String>> resetUserPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminPasswordResetRequest body,
+            HttpServletRequest request) {
+
+        requirePrimaryAdmin(request);
+        AppUser user = appUserRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        ensureNotProtectedPrimaryAdmin(user);
+        user.setPasswordHash(authTokenService.hashPassword(body.newPassword()));
+        user.setPasswordResetRequested(false);
+        appUserRepository.save(user);
+        return ResponseEntity.ok(Map.of(
+                "username", user.getUsername(),
+                "message", "Password reset successfully for " + user.getUsername() + " (username unchanged)."
+        ));
     }
 
     @DeleteMapping("/{id}")

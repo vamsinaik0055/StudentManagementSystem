@@ -227,4 +227,51 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.role").value("ADMIN"))
                 .andExpect(jsonPath("$.isPrimaryAdmin").value(true));
     }
+
+    @Test
+    void forgotPasswordWithSecurityQuestionResetsPasswordKeepingSameUsername() throws Exception {
+        AppUser user = new AppUser(3L, "rahul", authTokenService.hashPassword("oldpass"), "USER", "APPROVED");
+        user.setSecurityQuestion("What is your favorite city?");
+        user.setSecurityAnswerHash(authTokenService.hashPassword("hyderabad"));
+
+        when(appUserRepository.findByUsernameIgnoreCase("rahul")).thenReturn(Optional.of(user));
+        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(post("/api/auth/forgot-password/check")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"rahul\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("rahul"))
+                .andExpect(jsonPath("$.hasSecurityQuestion").value(true))
+                .andExpect(jsonPath("$.securityQuestion").value("What is your favorite city?"));
+
+        mockMvc.perform(post("/api/auth/forgot-password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"rahul\",\"securityAnswer\":\"Hyderabad\",\"newPassword\":\"newpass123\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("rahul"));
+
+        assertTrue(authTokenService.verifyPassword("newpass123", user.getPasswordHash()));
+        assertEquals("rahul", user.getUsername());
+    }
+
+    @Test
+    void primaryAdminCanResetUserPasswordKeepingSameUsername() throws Exception {
+        AppUser user = new AppUser(4L, "mahendra", authTokenService.hashPassword("oldpass"), "USER", "APPROVED");
+        user.setPasswordResetRequested(true);
+        when(appUserRepository.findById(4L)).thenReturn(Optional.of(user));
+        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mockMvc.perform(put("/api/admin/users/4/password")
+                        .requestAttr(AuthInterceptor.ATTR_USERNAME, PRIMARY)
+                        .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newPassword\":\"reset1234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("mahendra"));
+
+        assertTrue(authTokenService.verifyPassword("reset1234", user.getPasswordHash()));
+        assertFalse(user.isPasswordResetRequested());
+        assertEquals("mahendra", user.getUsername());
+    }
 }

@@ -116,7 +116,16 @@ function Login() {
             </div>
 
             <div className="form-group">
-              <label>Password *</label>
+              <div className="label-row">
+                <label>Password *</label>
+                <Link
+                  to="/forgot-password"
+                  state={{ username }}
+                  className="forgot-link"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
               <div className="input-with-icon password-input-wrap">
                 <Lock size={18} className="input-icon" />
                 <input

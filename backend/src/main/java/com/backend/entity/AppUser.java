@@ -32,6 +32,16 @@ public class AppUser {
     @Column(nullable = false, length = 20)
     private String status = "PENDING";
 
+    @Column(name = "security_question", length = 200)
+    private String securityQuestion;
+
+    @JsonIgnore
+    @Column(name = "security_answer_hash")
+    private String securityAnswerHash;
+
+    @Column(name = "password_reset_requested")
+    private Boolean passwordResetRequested = false;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -44,6 +54,7 @@ public class AppUser {
         this.passwordHash = passwordHash;
         this.role = role;
         this.status = status;
+        this.passwordResetRequested = false;
         this.createdAt = Instant.now();
     }
 
@@ -85,6 +96,30 @@ public class AppUser {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getSecurityQuestion() {
+        return securityQuestion;
+    }
+
+    public void setSecurityQuestion(String securityQuestion) {
+        this.securityQuestion = securityQuestion;
+    }
+
+    public String getSecurityAnswerHash() {
+        return securityAnswerHash;
+    }
+
+    public void setSecurityAnswerHash(String securityAnswerHash) {
+        this.securityAnswerHash = securityAnswerHash;
+    }
+
+    public boolean isPasswordResetRequested() {
+        return Boolean.TRUE.equals(passwordResetRequested);
+    }
+
+    public void setPasswordResetRequested(Boolean passwordResetRequested) {
+        this.passwordResetRequested = Boolean.TRUE.equals(passwordResetRequested);
     }
 
     public Instant getCreatedAt() {

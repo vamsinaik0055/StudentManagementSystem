@@ -5,6 +5,7 @@ import {
   Users,
   UserPlus,
   ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 
@@ -36,6 +37,11 @@ function Sidebar() {
           <span>User Permissions</span>
         </NavLink>
       )}
+
+      <NavLink to="/security" className="sidebar-link">
+        <KeyRound size={20} />
+        <span>Account Security</span>
+      </NavLink>
     </aside>
   );
 }

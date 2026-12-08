@@ -12,9 +12,11 @@ import {
   X,
   Lock,
   ArrowLeftRight,
+  KeyRound,
 } from "lucide-react";
 import {
   approveUser,
+  adminResetUserPassword,
   deleteUserAccount,
   getAdminUsers,
   getFriendlyErrorMessage,
@@ -40,6 +42,11 @@ function UserApprovals() {
   const [userStudents, setUserStudents] = useState([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
   const [studentsError, setStudentsError] = useState("");
+
+  const [resetTargetUser, setResetTargetUser] = useState(null);
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetConfirmPassword, setResetConfirmPassword] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
 
   useEffect(() => {
     if (!notice) return;
@@ -196,6 +203,48 @@ function UserApprovals() {
     }
   };
 
+  const handleOpenResetModal = (e, u) => {
+    e.stopPropagation();
+    setResetTargetUser(u);
+    setResetNewPassword("");
+    setResetConfirmPassword("");
+    setActionError("");
+  };
+
+  const handleAdminPasswordReset = async (e) => {
+    e.preventDefault();
+    if (!resetTargetUser) return;
+
+    if (resetNewPassword.length < 4) {
+      setActionError("New password must be at least 4 characters.");
+      return;
+    }
+
+    if (resetNewPassword !== resetConfirmPassword) {
+      setActionError("New password and confirm password do not match.");
+      return;
+    }
+
+    try {
+      setResetLoading(true);
+      setActionError("");
+      await adminResetUserPassword(resetTargetUser.id, resetNewPassword);
+      setNotice(
+        `Password reset for "${resetTargetUser.username}". Their username remains unchanged.`
+      );
+      setResetTargetUser(null);
+      setResetNewPassword("");
+      setResetConfirmPassword("");
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(
+        getFriendlyErrorMessage(err, "Unable to reset password for user.")
+      );
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   const pendingCount = users.filter((u) => u.status === "PENDING").length;
 
   return (
@@ -302,13 +351,20 @@ function UserApprovals() {
                         </button>
                       </td>
                       <td>
-                        <span className={`status-badge ${u.status.toLowerCase()}`}>
-                          {u.status === "APPROVED"
-                            ? "ALLOWED"
-                            : u.status === "PENDING"
-                            ? "PENDING APPROVAL"
-                            : "BLOCKED"}
-                        </span>
+                        <div className="status-stack">
+                          <span className={`status-badge ${u.status.toLowerCase()}`}>
+                            {u.status === "APPROVED"
+                              ? "ALLOWED"
+                              : u.status === "PENDING"
+                              ? "PENDING APPROVAL"
+                              : "BLOCKED"}
+                          </span>
+                          {u.passwordResetRequested && (
+                            <span className="reset-request-badge">
+                              Reset Requested
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td>
                         {isProtected ? (
@@ -357,6 +413,17 @@ function UserApprovals() {
 
                             <button
                               type="button"
+                              className="reset-pwd-btn"
+                              disabled={busyId === u.id}
+                              onClick={(e) => handleOpenResetModal(e, u)}
+                              title="Reset password without changing username"
+                            >
+                              <KeyRound size={14} />
+                              Reset Password
+                            </button>
+
+                            <button
+                              type="button"
                               className="delete-btn"
                               disabled={busyId === u.id}
                               onClick={(e) => handleDelete(e, u)}
@@ -375,6 +442,69 @@ function UserApprovals() {
           </div>
         )}
       </div>
+
+      {resetTargetUser && (
+        <div className="table-card password-reset-panel">
+          <div className="table-toolbar">
+            <div>
+              <h3>Reset Password for {resetTargetUser.username}</h3>
+              <p>
+                Set a new temporary password while keeping username{" "}
+                <strong>{resetTargetUser.username}</strong> and role{" "}
+                <strong>{resetTargetUser.role}</strong> unchanged.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="secondary-btn close-panel-btn"
+              onClick={() => setResetTargetUser(null)}
+            >
+              <X size={16} />
+              Cancel
+            </button>
+          </div>
+
+          <form onSubmit={handleAdminPasswordReset} className="inline-reset-form">
+            <div className="form-group">
+              <label>New Password *</label>
+              <input
+                type="password"
+                value={resetNewPassword}
+                onChange={(e) => setResetNewPassword(e.target.value)}
+                placeholder="Minimum 4 characters"
+                minLength={4}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Confirm Password *</label>
+              <input
+                type="password"
+                value={resetConfirmPassword}
+                onChange={(e) => setResetConfirmPassword(e.target.value)}
+                placeholder="Re-enter new password"
+                minLength={4}
+                required
+              />
+            </div>
+
+            <button type="submit" className="primary-btn" disabled={resetLoading}>
+              {resetLoading ? (
+                <>
+                  <Loader2 size={16} className="spin" />
+                  Resetting...
+                </>
+              ) : (
+                <>
+                  <KeyRound size={16} />
+                  Save New Password
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+      )}
 
       {selectedUser && (
         <div className="table-card user-students-card">
