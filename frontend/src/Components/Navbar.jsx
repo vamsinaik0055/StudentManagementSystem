@@ -1,6 +1,9 @@
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, LogOut } from "lucide-react";
+import { useAuth } from "../context/useAuth";
 
 function Navbar({ serverStatus = "waking", onRetryWake }) {
+  const { user, isAuthenticated, logout } = useAuth();
+
   const statusLabel =
     serverStatus === "online"
       ? "Server Ready"
@@ -30,8 +33,26 @@ function Navbar({ serverStatus = "waking", onRetryWake }) {
           <span>{statusLabel}</span>
         </button>
 
-        <span className="admin-label">Admin</span>
-        <div className="admin-avatar">A</div>
+        {isAuthenticated && user && (
+          <>
+            <span className={`role-badge ${user.role.toLowerCase()}`}>
+              {user.role}
+            </span>
+            <span className="admin-label">{user.username}</span>
+            <div className="admin-avatar">
+              {user.username.charAt(0).toUpperCase()}
+            </div>
+            <button
+              type="button"
+              className="logout-btn"
+              onClick={logout}
+              title="Logout"
+            >
+              <LogOut size={16} />
+              <span>Logout</span>
+            </button>
+          </>
+        )}
       </div>
     </header>
   );

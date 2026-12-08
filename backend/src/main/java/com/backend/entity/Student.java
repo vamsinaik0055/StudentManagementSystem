@@ -1,5 +1,6 @@
 package com.backend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -24,17 +25,22 @@ public class Student {
 
     @NotBlank(message = "Email is required")
     @Email(message = "Please enter a valid email address")
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String email;
 
     @Pattern(regexp = "^$|^[0-9]{1,10}$", message = "Phone number must contain 1 to 10 digits only")
     private String phone;
+
     private String course;
     private String department;
 
     @Min(value = 1, message = "Age must be at least 1")
     @Max(value = 120, message = "Age must be at most 120")
     private Integer age;
+
+    @JsonIgnore
+    @Column(name = "owner_username")
+    private String ownerUsername;
 
     public Student() {
     }
@@ -114,5 +120,13 @@ public class Student {
 
     public void setAge(Integer age) {
         this.age = age;
+    }
+
+    public String getOwnerUsername() {
+        return ownerUsername;
+    }
+
+    public void setOwnerUsername(String ownerUsername) {
+        this.ownerUsername = ownerUsername;
     }
 }

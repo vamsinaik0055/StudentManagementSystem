@@ -5,19 +5,20 @@ import org.springframework.data.domain.Page;
 
 public interface StudentService {
 
-    Student addStudent(Student student);
+    Student addStudent(Student student, String username);
 
-    Student getStudentById(Long id);
+    Student getStudentById(Long id, String username);
 
-    Student updateStudent(Long id, Student student);
+    Student updateStudent(Long id, Student student, String username);
 
-    void deleteStudent(Long id);
+    void deleteStudent(Long id, String username, String role);
 
-    void deleteAllStudents();
+    void deleteAllStudents(String username, String role);
 
     Page<Student> getStudents(
             int page,
             int size,
-            String search
+            String search,
+            String username
     );
 }

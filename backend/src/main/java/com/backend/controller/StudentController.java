@@ -1,12 +1,16 @@
 package com.backend.controller;
 
 import com.backend.entity.Student;
+import com.backend.security.AuthInterceptor;
 import com.backend.service.StudentService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.data.domain.Page;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/students")
@@ -26,10 +30,23 @@ public class StudentController {
     @Autowired
     private StudentService studentService;
 
+    private String requireUsername(HttpServletRequest request) {
+        Object username = request.getAttribute(AuthInterceptor.ATTR_USERNAME);
+        if (username == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        return username.toString();
+    }
+
+    private String requireRole(HttpServletRequest request) {
+        Object role = request.getAttribute(AuthInterceptor.ATTR_ROLE);
+        return role != null ? role.toString() : "USER";
+    }
+
     // Add student
     @PostMapping
-    public Student addStudent(@Valid @RequestBody Student student) {
-        return studentService.addStudent(student);
+    public Student addStudent(@Valid @RequestBody Student student, HttpServletRequest request) {
+        return studentService.addStudent(student, requireUsername(request));
     }
 
     // Get all students with search and pagination
@@ -37,37 +54,39 @@ public class StudentController {
     public Page<Student> getStudents(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
-            @RequestParam(required = false) String search) {
+            @RequestParam(required = false) String search,
+            HttpServletRequest request) {
 
-        return studentService.getStudents(page, size, search);
+        return studentService.getStudents(page, size, search, requireUsername(request));
     }
 
     // Get student by ID
     @GetMapping("/{id}")
-    public Student getStudentById(@PathVariable Long id) {
-        return studentService.getStudentById(id);
+    public Student getStudentById(@PathVariable Long id, HttpServletRequest request) {
+        return studentService.getStudentById(id, requireUsername(request));
     }
 
     // Update student
     @PutMapping("/{id}")
     public Student updateStudent(
             @PathVariable Long id,
-            @Valid @RequestBody Student student) {
+            @Valid @RequestBody Student student,
+            HttpServletRequest request) {
 
-        return studentService.updateStudent(id, student);
+        return studentService.updateStudent(id, student, requireUsername(request));
     }
 
     // Delete student
     @DeleteMapping("/{id}")
-    public String deleteStudent(@PathVariable Long id) {
-        studentService.deleteStudent(id);
+    public String deleteStudent(@PathVariable Long id, HttpServletRequest request) {
+        studentService.deleteStudent(id, requireUsername(request), requireRole(request));
         return "Student deleted successfully";
     }
 
-    // Delete all students
+    // Delete all students for current user
     @DeleteMapping
-    public String deleteAllStudents() {
-        studentService.deleteAllStudents();
+    public String deleteAllStudents(HttpServletRequest request) {
+        studentService.deleteAllStudents(requireUsername(request), requireRole(request));
         return "All students deleted successfully";
     }
 }

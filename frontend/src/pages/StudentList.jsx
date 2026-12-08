@@ -9,8 +9,10 @@ import {
 } from "../services/StudentService";
 import StudentTable from "../Components/StudentTable";
 import Pagination from "../Components/Pagination";
+import { useAuth } from "../context/useAuth";
 
 function StudentList() {
+  const { isAdmin } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -191,7 +193,7 @@ function StudentList() {
         </div>
 
         <div className="header-actions">
-          {totalElements > 0 && !loading && (
+          {isAdmin && totalElements > 0 && !loading && (
             <button
               type="button"
               className="danger-outline-btn"
@@ -271,6 +273,7 @@ function StudentList() {
               students={students}
               onDelete={handleDelete}
               deletingId={deletingId}
+              canDelete={isAdmin}
             />
 
             <Pagination

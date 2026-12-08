@@ -3,15 +3,34 @@ import { Routes, Route, Navigate } from "react-router-dom";
 
 import Navbar from "./Components/Navbar";
 import Sidebar from "./Components/Sidebar";
-
 import Dashboard from "./pages/Dashboard";
 import StudentList from "./pages/StudentList";
 import StudentForm from "./Components/StudentForm";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import { useAuth } from "./context/useAuth";
 import { wakeUpServer } from "./services/StudentService";
 
 import "./App.css";
 
+function ProtectedRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function PublicOnlyRoute({ children }) {
+  const { isAuthenticated } = useAuth();
+  if (isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 function App() {
+  const { isAuthenticated } = useAuth();
   const [serverStatus, setServerStatus] = useState("waking");
   const [wakeTrigger, setWakeTrigger] = useState(0);
 
@@ -53,19 +72,71 @@ function App() {
     <div className="app">
       <Navbar serverStatus={serverStatus} onRetryWake={handleRetryWake} />
 
-      <div className="main-layout">
-        <Sidebar />
+      {isAuthenticated ? (
+        <div className="main-layout">
+          <Sidebar />
 
-        <main className="main-content">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/students" element={<StudentList />} />
-            <Route path="/students/new" element={<StudentForm key="new" />} />
-            <Route path="/students/edit/:id" element={<StudentForm key="edit" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </main>
-      </div>
+          <main className="main-content">
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/students"
+                element={
+                  <ProtectedRoute>
+                    <StudentList />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/students/new"
+                element={
+                  <ProtectedRoute>
+                    <StudentForm key="new" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/students/edit/:id"
+                element={
+                  <ProtectedRoute>
+                    <StudentForm key="edit" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="/login" element={<Navigate to="/" replace />} />
+              <Route path="/register" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </main>
+        </div>
+      ) : (
+        <Routes>
+          <Route
+            path="/login"
+            element={
+              <PublicOnlyRoute>
+                <Login />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <PublicOnlyRoute>
+                <Register />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      )}
     </div>
   );
 }
