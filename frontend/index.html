@@ -4,6 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Student Management System</title>
+    <link rel="preconnect" href="https://studentmanagementsystem-2ebw.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://studentmanagementsystem-2ebw.onrender.com" />
+    <script>
+      (function () {
+        var host = window.location.hostname;
+        if (host !== "localhost" && host !== "127.0.0.1") {
+          window.__serverWakePromise = fetch(
+            "https://studentmanagementsystem-2ebw.onrender.com/api/health",
+            { mode: "cors", cache: "no-store" }
+          ).catch(function () {
+            return null;
+          });
+        }
+      })();
+    </script>
   </head>
 
   <body>

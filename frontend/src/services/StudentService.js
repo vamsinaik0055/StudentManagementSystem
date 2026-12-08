@@ -43,6 +43,18 @@ const withColdStartRetry = async (requestFn, signal) => {
 };
 
 export const wakeUpServer = async (signal) => {
+  if (typeof window !== "undefined" && window.__serverWakePromise) {
+    const initialWake = window.__serverWakePromise;
+    window.__serverWakePromise = null;
+    try {
+      const response = await initialWake;
+      if (response && response.ok) {
+        return response;
+      }
+    } catch {
+      // Fall through to standard cold-start retry
+    }
+  }
   return withColdStartRetry(
     () => axios.get(HEALTH_URL, { timeout: 65000, signal }),
     signal
