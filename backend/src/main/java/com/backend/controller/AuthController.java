@@ -10,7 +10,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,9 +37,6 @@ public class AuthController {
 
     @Autowired
     private AuthTokenService authTokenService;
-
-    @Value("${app.auth.admin-recovery-key:}")
-    private String adminRecoveryKey;
 
     public record RegisterRequest(
             @NotBlank(message = "Username is required")
@@ -80,9 +76,8 @@ public class AuthController {
             @NotBlank(message = "Username is required")
             String username,
 
+            @NotBlank(message = "Security answer is required")
             String securityAnswer,
-
-            String recoveryKey,
 
             @NotBlank(message = "New password is required")
             @Size(min = 4, max = 100, message = "New password must be at least 4 characters")
@@ -237,19 +232,23 @@ public class AuthController {
                         "No account found with that username"
                 ));
 
+        if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Forgot Password reset is disabled for " + AuthTokenService.PRIMARY_ADMIN_USERNAME
+                            + ". Only user accounts can use Forgot Password."
+            );
+        }
+
         boolean hasSecurityQuestion = user.getSecurityQuestion() != null
                 && !user.getSecurityQuestion().isBlank()
                 && user.getSecurityAnswerHash() != null;
-        boolean isPrimary = AuthTokenService.isPrimaryAdmin(user.getUsername());
 
         return ResponseEntity.ok(Map.of(
                 "username", user.getUsername(),
                 "role", user.getRole(),
                 "hasSecurityQuestion", hasSecurityQuestion,
-                "securityQuestion", hasSecurityQuestion ? user.getSecurityQuestion() : "",
-                "isPrimaryAdmin", isPrimary,
-                "hasRecoveryKeyConfigured", isPrimary && adminRecoveryKey != null && !adminRecoveryKey.isBlank(),
-                "passwordResetRequested", user.isPasswordResetRequested()
+                "securityQuestion", hasSecurityQuestion ? user.getSecurityQuestion() : ""
         ));
     }
 
@@ -265,28 +264,33 @@ public class AuthController {
                         "No account found with that username"
                 ));
 
-        boolean isPrimary = AuthTokenService.isPrimaryAdmin(user.getUsername());
+        if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Forgot Password reset is disabled for " + AuthTokenService.PRIMARY_ADMIN_USERNAME
+                            + ". Only user accounts can use Forgot Password."
+            );
+        }
+
         boolean hasQuestion = user.getSecurityQuestion() != null
                 && user.getSecurityAnswerHash() != null;
 
-        boolean verified = false;
-        if (hasQuestion && request.securityAnswer() != null && !request.securityAnswer().trim().isEmpty()) {
-            verified = authTokenService.verifyPassword(
-                    normalizeAnswer(request.securityAnswer()),
-                    user.getSecurityAnswerHash()
+        if (!hasQuestion) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Security question is not configured for this account."
             );
-        } else if (isPrimary && adminRecoveryKey != null && !adminRecoveryKey.isBlank()
-                && request.recoveryKey() != null
-                && adminRecoveryKey.equals(request.recoveryKey().trim())) {
-            verified = true;
         }
+
+        boolean verified = authTokenService.verifyPassword(
+                normalizeAnswer(request.securityAnswer()),
+                user.getSecurityAnswerHash()
+        );
 
         if (!verified) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
-                    hasQuestion
-                            ? "Incorrect security answer. Please check and try again."
-                            : "Security question is not configured for this account."
+                    "Incorrect security answer. Please check and try again."
             );
         }
 
@@ -297,34 +301,6 @@ public class AuthController {
         return ResponseEntity.ok(Map.of(
                 "username", user.getUsername(),
                 "message", "Password reset successfully for " + user.getUsername() + "! Please log in."
-        ));
-    }
-
-    @PostMapping("/forgot-password/request")
-    @Transactional
-    public ResponseEntity<Map<String, Object>> requestAdminPasswordReset(
-            @Valid @RequestBody ForgotCheckRequest request) {
-
-        String username = request.username().trim();
-        AppUser user = appUserRepository.findByUsernameIgnoreCase(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No account found with that username"
-                ));
-
-        if (AuthTokenService.isPrimaryAdmin(user.getUsername())) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Primary Admin cannot request reset from another user. Use your Security Question or ADMIN_RECOVERY_KEY."
-            );
-        }
-
-        user.setPasswordResetRequested(true);
-        appUserRepository.save(user);
-
-        return ResponseEntity.ok(Map.of(
-                "username", user.getUsername(),
-                "message", "Password reset request sent to Admin (" + AuthTokenService.PRIMARY_ADMIN_USERNAME + ")."
         ));
     }
 

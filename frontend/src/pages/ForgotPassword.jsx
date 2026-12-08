@@ -11,12 +11,10 @@ import {
   HelpCircle,
   CheckCircle2,
   ArrowLeft,
-  Send,
 } from "lucide-react";
 import {
   checkForgotPassword,
   resetForgottenPassword,
-  requestAdminPasswordReset,
   getFriendlyErrorMessage,
 } from "../services/StudentService";
 
@@ -29,22 +27,17 @@ function ForgotPassword() {
   const [username, setUsername] = useState(initialUsername);
   const [accountInfo, setAccountInfo] = useState(null);
 
-  const [useRecoveryKey, setUseRecoveryKey] = useState(false);
   const [securityAnswer, setSecurityAnswer] = useState("");
-  const [recoveryKey, setRecoveryKey] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [requestingAdmin, setRequestingAdmin] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const handleLookup = async (e) => {
     e.preventDefault();
     setError("");
-    setNotice("");
 
     const trimmedUser = username.trim();
     if (!trimmedUser) {
@@ -55,11 +48,8 @@ function ForgotPassword() {
     try {
       setLoading(true);
       const res = await checkForgotPassword(trimmedUser);
-      const info = res.data;
-      setAccountInfo(info);
-      setUseRecoveryKey(!info.hasSecurityQuestion && Boolean(info.hasRecoveryKeyConfigured));
+      setAccountInfo(res.data);
       setSecurityAnswer("");
-      setRecoveryKey("");
       setNewPassword("");
       setConfirmPassword("");
       setStep("verify");
@@ -75,17 +65,11 @@ function ForgotPassword() {
   const handleReset = async (e) => {
     e.preventDefault();
     setError("");
-    setNotice("");
 
     if (!accountInfo?.username) return;
 
-    if (!useRecoveryKey && securityAnswer.trim().length < 2) {
+    if (securityAnswer.trim().length < 2) {
       setError("Please enter your security answer.");
-      return;
-    }
-
-    if (useRecoveryKey && !recoveryKey.trim()) {
-      setError("Please enter the admin recovery key.");
       return;
     }
 
@@ -101,17 +85,11 @@ function ForgotPassword() {
 
     try {
       setLoading(true);
-      const payload = {
+      const res = await resetForgottenPassword({
         username: accountInfo.username,
+        securityAnswer: securityAnswer.trim(),
         newPassword,
-      };
-      if (useRecoveryKey) {
-        payload.recoveryKey = recoveryKey.trim();
-      } else {
-        payload.securityAnswer = securityAnswer.trim();
-      }
-
-      const res = await resetForgottenPassword(payload);
+      });
       navigate("/login", {
         replace: true,
         state: {
@@ -130,34 +108,6 @@ function ForgotPassword() {
     }
   };
 
-  const handleRequestAdminReset = async () => {
-    if (!accountInfo?.username) return;
-    setError("");
-    setNotice("");
-
-    try {
-      setRequestingAdmin(true);
-      const res = await requestAdminPasswordReset(accountInfo.username);
-      setNotice(
-        res.data?.message ||
-          "Password reset request sent to Primary Admin (vamsinaik910@gmail.com). Your username remains unchanged."
-      );
-      setAccountInfo((prev) =>
-        prev ? { ...prev, passwordResetRequested: true } : prev
-      );
-    } catch (err) {
-      setError(
-        getFriendlyErrorMessage(err, "Unable to send password reset request.")
-      );
-    } finally {
-      setRequestingAdmin(false);
-    }
-  };
-
-  const canSelfReset =
-    Boolean(accountInfo?.hasSecurityQuestion) ||
-    Boolean(accountInfo?.isPrimaryAdmin && accountInfo?.hasRecoveryKeyConfigured);
-
   return (
     <div className="auth-page">
       <div className="auth-shell">
@@ -169,8 +119,9 @@ function ForgotPassword() {
 
           <h2>Recover access without changing your username</h2>
           <p>
-            Reset the password for your Admin or User account while keeping your
-            exact username, role permissions, and student records intact.
+            Reset the password for your own user account directly using your
+            registered security question while keeping your exact username and
+            student records intact.
           </p>
 
           <ul className="showcase-features">
@@ -180,11 +131,11 @@ function ForgotPassword() {
             </li>
             <li>
               <HelpCircle size={18} />
-              <span>Reset instantly with your registered security answer</span>
+              <span>Self-service reset directly for your own account</span>
             </li>
             <li>
               <ShieldCheck size={18} />
-              <span>Request Primary Admin reset assistance anytime</span>
+              <span>Primary admin account remains strictly protected</span>
             </li>
           </ul>
         </div>
@@ -199,12 +150,11 @@ function ForgotPassword() {
             </h1>
             <p>
               {step === "lookup"
-                ? "Enter your existing username to check your recovery options."
+                ? "Enter your existing username to verify your security question."
                 : "Set a new password while keeping your username unchanged."}
             </p>
           </div>
 
-          {notice && <div className="success-message">{notice}</div>}
           {error && <div className="error-message form-error">{error}</div>}
 
           {step === "lookup" ? (
@@ -247,72 +197,27 @@ function ForgotPassword() {
                 </span>
               </div>
 
-              {accountInfo?.isPrimaryAdmin &&
-                accountInfo?.hasSecurityQuestion &&
-                accountInfo?.hasRecoveryKeyConfigured && (
-                  <div className="recovery-mode-switch">
-                    <button
-                      type="button"
-                      className={`role-option ${!useRecoveryKey ? "active" : ""}`}
-                      onClick={() => {
-                        setUseRecoveryKey(false);
-                        setError("");
-                      }}
-                    >
-                      Security Question
-                    </button>
-                    <button
-                      type="button"
-                      className={`role-option ${useRecoveryKey ? "active" : ""}`}
-                      onClick={() => {
-                        setUseRecoveryKey(true);
-                        setError("");
-                      }}
-                    >
-                      Admin Recovery Key
-                    </button>
-                  </div>
-                )}
-
-              {canSelfReset ? (
+              {accountInfo?.hasSecurityQuestion ? (
                 <form className="auth-form" onSubmit={handleReset}>
-                  {useRecoveryKey ? (
-                    <div className="form-group">
-                      <label>Admin Recovery Key *</label>
-                      <div className="input-with-icon">
-                        <KeyRound size={18} className="input-icon" />
-                        <input
-                          type="password"
-                          value={recoveryKey}
-                          onChange={(e) => setRecoveryKey(e.target.value)}
-                          placeholder="Enter configured ADMIN_RECOVERY_KEY"
-                          required
-                        />
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="security-question-box">
-                        <span>Security Question</span>
-                        <strong>{accountInfo?.securityQuestion}</strong>
-                      </div>
+                  <div className="security-question-box">
+                    <span>Security Question</span>
+                    <strong>{accountInfo?.securityQuestion}</strong>
+                  </div>
 
-                      <div className="form-group">
-                        <label>Security Answer *</label>
-                        <div className="input-with-icon">
-                          <HelpCircle size={18} className="input-icon" />
-                          <input
-                            type="text"
-                            value={securityAnswer}
-                            onChange={(e) => setSecurityAnswer(e.target.value)}
-                            placeholder="Enter your saved answer"
-                            autoComplete="off"
-                            required
-                          />
-                        </div>
-                      </div>
-                    </>
-                  )}
+                  <div className="form-group">
+                    <label>Security Answer *</label>
+                    <div className="input-with-icon">
+                      <HelpCircle size={18} className="input-icon" />
+                      <input
+                        type="text"
+                        value={securityAnswer}
+                        onChange={(e) => setSecurityAnswer(e.target.value)}
+                        placeholder="Enter your saved answer"
+                        autoComplete="off"
+                        required
+                      />
+                    </div>
+                  </div>
 
                   <div className="form-group">
                     <label>New Password *</label>
@@ -367,35 +272,10 @@ function ForgotPassword() {
               ) : (
                 <div className="recovery-fallback-box">
                   <p>
-                    {accountInfo?.isPrimaryAdmin
-                      ? "No security question has been configured on vamsinaik910@gmail.com yet. Sign in to Account Security to save one, or configure ADMIN_RECOVERY_KEY on the server."
-                      : "This account does not have a security question saved yet. Request a password reset from Primary Admin (vamsinaik910@gmail.com) — your username will stay the same."}
+                    This account does not have a security question configured yet.
+                    Once logged in, add a security question in Account Security to
+                    enable self-service password recovery.
                   </p>
-                </div>
-              )}
-
-              {!accountInfo?.isPrimaryAdmin && (
-                <div className="admin-reset-request-row">
-                  <button
-                    type="button"
-                    className="secondary-btn full-width-btn"
-                    onClick={handleRequestAdminReset}
-                    disabled={requestingAdmin}
-                  >
-                    {requestingAdmin ? (
-                      <>
-                        <Loader2 size={16} className="spin" />
-                        Sending Request...
-                      </>
-                    ) : (
-                      <>
-                        <Send size={16} />
-                        {accountInfo?.passwordResetRequested
-                          ? "Resend Admin Reset Request"
-                          : "Request Admin Password Reset"}
-                      </>
-                    )}
-                  </button>
                 </div>
               )}
 
@@ -405,7 +285,6 @@ function ForgotPassword() {
                 onClick={() => {
                   setStep("lookup");
                   setError("");
-                  setNotice("");
                 }}
               >
                 <ArrowLeft size={15} />

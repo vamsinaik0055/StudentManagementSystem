@@ -256,22 +256,22 @@ class AuthControllerTest {
     }
 
     @Test
-    void primaryAdminCanResetUserPasswordKeepingSameUsername() throws Exception {
-        AppUser user = new AppUser(4L, "mahendra", authTokenService.hashPassword("oldpass"), "USER", "APPROVED");
-        user.setPasswordResetRequested(true);
-        when(appUserRepository.findById(4L)).thenReturn(Optional.of(user));
-        when(appUserRepository.save(any(AppUser.class))).thenAnswer(inv -> inv.getArgument(0));
+    void forgotPasswordRejectsPrimaryAdminAccount() throws Exception {
+        AppUser primaryAdmin = new AppUser(1L, PRIMARY, authTokenService.hashPassword("adminpass"), "ADMIN", "APPROVED");
+        primaryAdmin.setSecurityQuestion("What city were you born in?");
+        primaryAdmin.setSecurityAnswerHash(authTokenService.hashPassword("hyderabad"));
+        when(appUserRepository.findByUsernameIgnoreCase(PRIMARY)).thenReturn(Optional.of(primaryAdmin));
 
-        mockMvc.perform(put("/api/admin/users/4/password")
-                        .requestAttr(AuthInterceptor.ATTR_USERNAME, PRIMARY)
-                        .requestAttr(AuthInterceptor.ATTR_ROLE, "ADMIN")
+        mockMvc.perform(post("/api/auth/forgot-password/check")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"newPassword\":\"reset1234\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.username").value("mahendra"));
+                        .content("{\"username\":\"" + PRIMARY + "\"}"))
+                .andExpect(status().isForbidden());
 
-        assertTrue(authTokenService.verifyPassword("reset1234", user.getPasswordHash()));
-        assertFalse(user.isPasswordResetRequested());
-        assertEquals("mahendra", user.getUsername());
+        mockMvc.perform(post("/api/auth/forgot-password/reset")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"" + PRIMARY + "\",\"securityAnswer\":\"hyderabad\",\"newPassword\":\"hacked123\"}"))
+                .andExpect(status().isForbidden());
+
+        assertTrue(authTokenService.verifyPassword("adminpass", primaryAdmin.getPasswordHash()));
     }
 }

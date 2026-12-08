@@ -142,101 +142,126 @@ function AccountSecurity() {
       </div>
 
       <div className="security-grid">
-        <div className="form-card security-card">
-          <div className="security-card-head">
-            <div className="security-icon-box indigo">
-              <HelpCircle size={22} />
-            </div>
-            <div>
-              <h3>Forgot-Password Recovery Question</h3>
-              <p>Used to reset a forgotten password while keeping your username.</p>
-            </div>
-          </div>
-
-          <div
-            className={`recovery-status-pill ${
-              hasSecurityQuestion ? "configured" : "missing"
-            }`}
-          >
-            {hasSecurityQuestion ? (
-              <>
-                <CheckCircle2 size={16} />
-                <span>Recovery Question Configured</span>
-              </>
-            ) : (
-              <>
-                <AlertCircle size={16} />
-                <span>Not Configured Yet — Set One Below</span>
-              </>
-            )}
-          </div>
-
-          {secSuccess && <div className="success-message">{secSuccess}</div>}
-          {secError && <div className="error-message form-error">{secError}</div>}
-
-          <form onSubmit={handleSaveSecurity} className="security-form">
-            <div className="form-group">
-              <label>Current Password *</label>
-              <div className="input-with-icon">
-                <Lock size={17} className="input-icon" />
-                <input
-                  type="password"
-                  value={secCurrentPassword}
-                  onChange={(e) => setSecCurrentPassword(e.target.value)}
-                  placeholder="Verify current password"
-                  autoComplete="current-password"
-                  required
-                />
+        {isPrimaryAdmin ? (
+          <div className="form-card security-card">
+            <div className="security-card-head">
+              <div className="security-icon-box indigo">
+                <ShieldCheck size={22} />
+              </div>
+              <div>
+                <h3>Protected Primary Admin</h3>
+                <p>
+                  Public Forgot Password recovery is disabled for{" "}
+                  <strong>{user?.username}</strong>.
+                </p>
               </div>
             </div>
 
-            <div className="form-group">
-              <label>Security Question *</label>
-              <select
-                className="security-select"
-                value={securityQuestion}
-                onChange={(e) => setSecurityQuestion(e.target.value)}
-              >
-                {SECURITY_QUESTIONS.map((q) => (
-                  <option key={q} value={q}>
-                    {q}
-                  </option>
-                ))}
-              </select>
+            <div className="recovery-fallback-box">
+              <p>
+                Only regular USER and secondary accounts can use public Forgot
+                Password recovery. You can still update your own password anytime
+                from the Change Password panel while signed in.
+              </p>
             </div>
-
-            <div className="form-group">
-              <label>Security Answer *</label>
-              <div className="input-with-icon">
-                <HelpCircle size={17} className="input-icon" />
-                <input
-                  type="text"
-                  value={securityAnswer}
-                  onChange={(e) => setSecurityAnswer(e.target.value)}
-                  placeholder="Enter an answer you will remember"
-                  autoComplete="off"
-                  required
-                />
+          </div>
+        ) : (
+          <div className="form-card security-card">
+            <div className="security-card-head">
+              <div className="security-icon-box indigo">
+                <HelpCircle size={22} />
               </div>
-              <small className="input-hint">
-                Answers are stored securely and matched case-insensitively.
-              </small>
+              <div>
+                <h3>Forgot-Password Recovery Question</h3>
+                <p>Used to reset a forgotten password while keeping your username.</p>
+              </div>
             </div>
 
-            <button type="submit" className="primary-btn" disabled={secLoading}>
-              {secLoading ? (
+            <div
+              className={`recovery-status-pill ${
+                hasSecurityQuestion ? "configured" : "missing"
+              }`}
+            >
+              {hasSecurityQuestion ? (
                 <>
-                  <Loader2 size={17} className="spin" />
-                  Saving Recovery Question...
+                  <CheckCircle2 size={16} />
+                  <span>Recovery Question Configured</span>
                 </>
-              ) : hasSecurityQuestion ? (
-                "Update Security Question"
               ) : (
-                "Save Security Question"
+                <>
+                  <AlertCircle size={16} />
+                  <span>Not Configured Yet — Set One Below</span>
+                </>
               )}
-            </button>
-          </form>
-        </div>
+            </div>
+
+            {secSuccess && <div className="success-message">{secSuccess}</div>}
+            {secError && <div className="error-message form-error">{secError}</div>}
+
+            <form onSubmit={handleSaveSecurity} className="security-form">
+              <div className="form-group">
+                <label>Current Password *</label>
+                <div className="input-with-icon">
+                  <Lock size={17} className="input-icon" />
+                  <input
+                    type="password"
+                    value={secCurrentPassword}
+                    onChange={(e) => setSecCurrentPassword(e.target.value)}
+                    placeholder="Verify current password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Security Question *</label>
+                <select
+                  className="security-select"
+                  value={securityQuestion}
+                  onChange={(e) => setSecurityQuestion(e.target.value)}
+                >
+                  {SECURITY_QUESTIONS.map((q) => (
+                    <option key={q} value={q}>
+                      {q}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Security Answer *</label>
+                <div className="input-with-icon">
+                  <HelpCircle size={17} className="input-icon" />
+                  <input
+                    type="text"
+                    value={securityAnswer}
+                    onChange={(e) => setSecurityAnswer(e.target.value)}
+                    placeholder="Enter an answer you will remember"
+                    autoComplete="off"
+                    required
+                  />
+                </div>
+                <small className="input-hint">
+                  Answers are stored securely and matched case-insensitively.
+                </small>
+              </div>
+
+              <button type="submit" className="primary-btn" disabled={secLoading}>
+                {secLoading ? (
+                  <>
+                    <Loader2 size={17} className="spin" />
+                    Saving Recovery Question...
+                  </>
+                ) : hasSecurityQuestion ? (
+                  "Update Security Question"
+                ) : (
+                  "Save Security Question"
+                )}
+              </button>
+            </form>
+          </div>
+        )}
 
         <div className="form-card security-card">
           <div className="security-card-head">

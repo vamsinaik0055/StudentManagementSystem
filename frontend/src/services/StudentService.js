@@ -162,9 +162,6 @@ export const checkForgotPassword = (username) =>
 export const resetForgottenPassword = (payload) =>
   AuthAPI.post("/forgot-password/reset", payload);
 
-export const requestAdminPasswordReset = (username) =>
-  AuthAPI.post("/forgot-password/request", { username });
-
 export const changeOwnPassword = (payload) =>
   AccountAPI.put("/password", payload);
 
@@ -205,9 +202,6 @@ export const approveUser = (id) => AdminAPI.put(`/${id}/approve`);
 export const rejectUser = (id) => AdminAPI.put(`/${id}/reject`);
 
 export const updateUserRole = (id, role) => AdminAPI.put(`/${id}/role`, { role });
-
-export const adminResetUserPassword = (id, newPassword) =>
-  AdminAPI.put(`/${id}/password`, { newPassword });
 
 export const deleteUserAccount = (id) => AdminAPI.delete(`/${id}`);
 

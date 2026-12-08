@@ -185,7 +185,7 @@ function Dashboard() {
         </div>
       </div>
 
-      {!hasSecurityQuestion && (
+      {!isPrimaryAdmin && !hasSecurityQuestion && (
         <div className="security-tip-banner">
           <div className="security-tip-copy">
             <KeyRound size={20} />
