@@ -1,22 +1,31 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, GraduationCap, Loader2, LogIn } from "lucide-react";
 import { useAuth } from "../context/useAuth";
 import { getFriendlyErrorMessage } from "../services/StudentService";
 
 function Login() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() => location.state?.username || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState(() => location.state?.notice || "");
+
+  useEffect(() => {
+    if (location.state?.notice || location.state?.username) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, location.state, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setNotice("");
 
     const trimmedUser = username.trim();
     if (!trimmedUser || !password) {
@@ -48,6 +57,7 @@ function Login() {
           <p>Access your student records with your account credentials.</p>
         </div>
 
+        {notice && <div className="success-message">{notice}</div>}
         {error && <div className="error-message form-error">{error}</div>}
 
         <form onSubmit={handleSubmit} className="auth-form">

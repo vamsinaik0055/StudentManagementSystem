@@ -43,7 +43,13 @@ function Register() {
         password,
         role,
       });
-      navigate("/", { replace: true });
+      navigate("/login", {
+        replace: true,
+        state: {
+          notice: "Registration successful! Please log in with your username and password.",
+          username: trimmedUser,
+        },
+      });
     } catch (err) {
       setError(
         getFriendlyErrorMessage(err, "Unable to register account.")

@@ -36,14 +36,7 @@ export function AuthProvider({ children }) {
 
   const register = async (payload) => {
     const response = await registerUser(payload);
-    const session = {
-      token: response.data.token,
-      username: response.data.username,
-      role: response.data.role,
-    };
-    saveStoredAuth(session);
-    setAuth(session);
-    return session;
+    return response.data;
   };
 
   const value = {

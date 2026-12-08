@@ -11,6 +11,13 @@ function Navbar({ serverStatus = "waking", onRetryWake }) {
       ? "Server Offline"
       : "Waking Server...";
 
+  const handleLogout = () => {
+    const confirmed = window.confirm("Are you sure you want to logout?");
+    if (confirmed) {
+      logout();
+    }
+  };
+
   return (
     <header className="navbar">
       <div className="navbar-brand">
@@ -45,7 +52,7 @@ function Navbar({ serverStatus = "waking", onRetryWake }) {
             <button
               type="button"
               className="logout-btn"
-              onClick={logout}
+              onClick={handleLogout}
               title="Logout"
             >
               <LogOut size={16} />
