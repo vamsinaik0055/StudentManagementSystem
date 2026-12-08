@@ -138,13 +138,12 @@ function Register() {
                 <Shield size={18} className="input-icon" />
                 <select value={role} onChange={(e) => setRole(e.target.value)}>
                   <option value="USER">USER — Standard Access (Requires Admin Allow permission)</option>
-                  <option value="ADMIN">ADMIN — Admin Access (Views all students &amp; approves users)</option>
+                  <option value="ADMIN">ADMIN — Admin Access (Requires vamsinaik910@gmail.com approval)</option>
                 </select>
               </div>
               <small className="role-hint">
-                {role === "USER"
-                  ? "New USER accounts require Admin permission (Allow) before logging in. Your enrolled students appear under Admin."
-                  : "ADMIN accounts can view all students across enrolled users and allow or block USER accounts."}
+                All new accounts (USER and ADMIN) require Allow permission from{" "}
+                <strong>vamsinaik910@gmail.com</strong> before logging in.
               </small>
             </div>
 

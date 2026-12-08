@@ -5,7 +5,11 @@ import com.backend.entity.Student;
 import com.backend.repository.AppUserRepository;
 import com.backend.repository.StudentRepository;
 import com.backend.security.AuthInterceptor;
+import com.backend.security.AuthTokenService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,25 +48,48 @@ public class AdminUserController {
             String role,
             String status,
             Instant createdAt,
-            long studentCount
+            long studentCount,
+            boolean primaryAdmin
     ) {
     }
 
-    private String requireAdminUsername(HttpServletRequest request) {
+    public record RoleUpdateRequest(
+            @NotBlank(message = "Role is required")
+            @Pattern(regexp = "^(ADMIN|USER)$", message = "Role must be ADMIN or USER")
+            String role
+    ) {
+    }
+
+    private String requirePrimaryAdmin(HttpServletRequest request) {
         Object role = request.getAttribute(AuthInterceptor.ATTR_ROLE);
         Object username = request.getAttribute(AuthInterceptor.ATTR_USERNAME);
         if (username == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
-        if (role == null || !"ADMIN".equalsIgnoreCase(role.toString())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only ADMIN can manage user permissions");
+        String userStr = username.toString();
+        if (role == null || !"ADMIN".equalsIgnoreCase(role.toString())
+                || !AuthTokenService.isPrimaryAdmin(userStr)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only " + AuthTokenService.PRIMARY_ADMIN_USERNAME + " can manage account permissions"
+            );
         }
-        return username.toString();
+        return userStr;
+    }
+
+    private void ensureNotProtectedPrimaryAdmin(AppUser targetUser) {
+        if (AuthTokenService.isPrimaryAdmin(targetUser.getUsername())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "The primary admin account (" + AuthTokenService.PRIMARY_ADMIN_USERNAME
+                            + ") is protected and cannot be blocked, demoted, or deleted."
+            );
+        }
     }
 
     @GetMapping
     public List<AdminUserSummary> getAllUsers(HttpServletRequest request) {
-        requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         List<AppUser> users = appUserRepository.findAllByOrderByIdDesc();
         Map<String, Long> countMap = new HashMap<>();
         if (studentRepository != null) {
@@ -79,14 +106,15 @@ public class AdminUserController {
                         u.getRole(),
                         u.getStatus(),
                         u.getCreatedAt(),
-                        countMap.getOrDefault(u.getUsername().toLowerCase(), 0L)
+                        countMap.getOrDefault(u.getUsername().toLowerCase(), 0L),
+                        AuthTokenService.isPrimaryAdmin(u.getUsername())
                 ))
                 .toList();
     }
 
     @GetMapping("/{id}/students")
     public Map<String, Object> getUserStudents(@PathVariable Long id, HttpServletRequest request) {
-        requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
@@ -101,7 +129,8 @@ public class AdminUserController {
                         user.getRole(),
                         user.getStatus(),
                         user.getCreatedAt(),
-                        students.size()
+                        students.size(),
+                        AuthTokenService.isPrimaryAdmin(user.getUsername())
                 ),
                 "students", students
         );
@@ -109,14 +138,14 @@ public class AdminUserController {
 
     @GetMapping("/pending-count")
     public Map<String, Long> getPendingCount(HttpServletRequest request) {
-        requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         return Map.of("pendingCount", appUserRepository.countByStatusIgnoreCase("PENDING"));
     }
 
     @PutMapping("/{id}/approve")
     @Transactional
     public AppUser approveUser(@PathVariable Long id, HttpServletRequest request) {
-        requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         user.setStatus("APPROVED");
@@ -126,25 +155,36 @@ public class AdminUserController {
     @PutMapping("/{id}/reject")
     @Transactional
     public AppUser rejectUser(@PathVariable Long id, HttpServletRequest request) {
-        String adminUsername = requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        if (user.getUsername().equalsIgnoreCase(adminUsername)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot block your own account");
-        }
+        ensureNotProtectedPrimaryAdmin(user);
         user.setStatus("REJECTED");
+        return appUserRepository.save(user);
+    }
+
+    @PutMapping("/{id}/role")
+    @Transactional
+    public AppUser updateUserRole(
+            @PathVariable Long id,
+            @Valid @RequestBody RoleUpdateRequest body,
+            HttpServletRequest request) {
+
+        requirePrimaryAdmin(request);
+        AppUser user = appUserRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        ensureNotProtectedPrimaryAdmin(user);
+        user.setRole(body.role().trim().toUpperCase());
         return appUserRepository.save(user);
     }
 
     @DeleteMapping("/{id}")
     @Transactional
     public ResponseEntity<Map<String, String>> deleteUser(@PathVariable Long id, HttpServletRequest request) {
-        String adminUsername = requireAdminUsername(request);
+        requirePrimaryAdmin(request);
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        if (user.getUsername().equalsIgnoreCase(adminUsername)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot delete your own account");
-        }
+        ensureNotProtectedPrimaryAdmin(user);
         appUserRepository.delete(user);
         return ResponseEntity.ok(Map.of("message", "User deleted successfully"));
     }

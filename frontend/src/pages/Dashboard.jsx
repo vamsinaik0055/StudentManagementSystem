@@ -17,7 +17,7 @@ import {
 import { useAuth } from "../context/useAuth";
 
 function Dashboard() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, isPrimaryAdmin } = useAuth();
   const [totalStudents, setTotalStudents] = useState(0);
   const [pendingUsers, setPendingUsers] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -34,7 +34,7 @@ function Dashboard() {
     }, 3000);
 
     const requests = [getStudents(0, 1, "", controller.signal)];
-    if (isAdmin) {
+    if (isPrimaryAdmin) {
       requests.push(
         getPendingUserCount(controller.signal).catch(() => ({ data: { pendingCount: 0 } }))
       );
@@ -69,7 +69,7 @@ function Dashboard() {
       clearTimeout(wakeTimer);
       controller.abort();
     };
-  }, [isAdmin, retryCount]);
+  }, [isPrimaryAdmin, retryCount]);
 
   const handleRetry = () => {
     setLoading(true);
@@ -100,7 +100,7 @@ function Dashboard() {
         </div>
       )}
 
-      <div className={`stats-grid ${isAdmin ? "three-cols" : ""}`}>
+      <div className={`stats-grid ${isPrimaryAdmin ? "three-cols" : ""}`}>
         <div className="stat-card">
           <div className="stat-icon blue">
             <Users size={25} />
@@ -141,7 +141,7 @@ function Dashboard() {
           </div>
         </div>
 
-        {isAdmin && (
+        {isPrimaryAdmin && (
           <Link to="/users" className="stat-card stat-card-link">
             <div className="stat-icon amber">
               <ShieldCheck size={25} />
@@ -175,7 +175,7 @@ function Dashboard() {
             Add Student
           </Link>
 
-          {isAdmin && (
+          {isPrimaryAdmin && (
             <Link to="/users" className="secondary-btn">
               <ShieldCheck size={18} />
               User Permissions ({pendingUsers})
@@ -203,11 +203,11 @@ function Dashboard() {
           <ArrowRight size={19} />
         </Link>
 
-        {isAdmin && (
+        {isPrimaryAdmin && (
           <Link to="/users" className="quick-link">
             <span>
               <ShieldCheck size={19} />
-              Approve or block user accounts
+              Approve, block, or manage user accounts
             </span>
             <ArrowRight size={19} />
           </Link>

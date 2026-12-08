@@ -9,7 +9,7 @@ import {
 import { useAuth } from "../context/useAuth";
 
 function Sidebar() {
-  const { isAdmin } = useAuth();
+  const { isPrimaryAdmin } = useAuth();
 
   return (
     <aside className="sidebar">
@@ -30,7 +30,7 @@ function Sidebar() {
         <span>Add Student</span>
       </NavLink>
 
-      {isAdmin && (
+      {isPrimaryAdmin && (
         <NavLink to="/users" className="sidebar-link">
           <ShieldCheck size={20} />
           <span>User Permissions</span>

@@ -1,10 +1,12 @@
 package com.backend.config;
 
+import com.backend.security.AuthTokenService;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
@@ -21,9 +23,9 @@ public class DatabaseSchemaMigrator implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Drop legacy global unique index on students.email and ensure existing app_users have a valid status
         try (Connection conn = dataSource.getConnection();
              Statement stmt = conn.createStatement()) {
+            // Drop legacy global unique index on students.email so separate accounts work cleanly
             List<String> legacyIndexes = new ArrayList<>();
             try (ResultSet rs = stmt.executeQuery(
                     "SHOW INDEX FROM students WHERE Column_name = 'email' AND Non_unique = 0")) {
@@ -37,9 +39,16 @@ public class DatabaseSchemaMigrator implements CommandLineRunner {
             for (String indexName : legacyIndexes) {
                 stmt.execute("ALTER TABLE students DROP INDEX `" + indexName.replace("`", "") + "`");
             }
+
+            // Ensure existing users have a valid status and primary admin account has full ADMIN + APPROVED access
             try {
                 stmt.executeUpdate(
                         "UPDATE app_users SET status = 'APPROVED' WHERE status IS NULL OR status = ''");
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE app_users SET role = 'ADMIN', status = 'APPROVED' WHERE LOWER(username) = LOWER(?)")) {
+                    ps.setString(1, AuthTokenService.PRIMARY_ADMIN_USERNAME);
+                    ps.executeUpdate();
+                }
             } catch (Exception ignored) {
                 // Safe no-op if app_users does not exist yet
             }

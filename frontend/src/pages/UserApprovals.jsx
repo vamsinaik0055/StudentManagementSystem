@@ -10,6 +10,8 @@ import {
   Users,
   Pencil,
   X,
+  Lock,
+  ArrowLeftRight,
 } from "lucide-react";
 import {
   approveUser,
@@ -17,7 +19,9 @@ import {
   getAdminUsers,
   getFriendlyErrorMessage,
   getUserStudents,
+  PRIMARY_ADMIN_USERNAME,
   rejectUser,
+  updateUserRole,
 } from "../services/StudentService";
 import { useAuth } from "../context/useAuth";
 
@@ -132,7 +136,7 @@ function UserApprovals() {
       setBusyId(u.id);
       setActionError("");
       await approveUser(u.id);
-      setNotice(`Allowed "${u.username}" to access the system.`);
+      setNotice(`Allowed "${u.username}" (${u.role}) to access the system.`);
       setRefreshKey((prev) => prev + 1);
     } catch (err) {
       setActionError(getFriendlyErrorMessage(err, "Unable to allow user."));
@@ -156,6 +160,22 @@ function UserApprovals() {
     }
   };
 
+  const handleToggleRole = async (e, u) => {
+    e.stopPropagation();
+    const nextRole = u.role === "ADMIN" ? "USER" : "ADMIN";
+    try {
+      setBusyId(u.id);
+      setActionError("");
+      await updateUserRole(u.id, nextRole);
+      setNotice(`Updated "${u.username}" role to ${nextRole}.`);
+      setRefreshKey((prev) => prev + 1);
+    } catch (err) {
+      setActionError(getFriendlyErrorMessage(err, "Unable to update role."));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDelete = async (e, u) => {
     e.stopPropagation();
     if (!window.confirm(`Delete account "${u.username}"?`)) return;
@@ -163,7 +183,7 @@ function UserApprovals() {
       setBusyId(u.id);
       setActionError("");
       await deleteUserAccount(u.id);
-      setNotice(`Deleted user "${u.username}".`);
+      setNotice(`Deleted account "${u.username}".`);
       if (selectedUser?.id === u.id) {
         setSelectedUser(null);
         setUserStudents([]);
@@ -184,8 +204,9 @@ function UserApprovals() {
         <div>
           <h1>User Permissions</h1>
           <p>
-            Click any user account to view the students created inside that user&apos;s
-            account, or allow/block access.
+            Full permission control for {PRIMARY_ADMIN_USERNAME}. Allow, block,
+            change roles, view enrolled students, or delete any account except{" "}
+            <strong>{PRIMARY_ADMIN_USERNAME}</strong>.
           </p>
         </div>
 
@@ -244,6 +265,9 @@ function UserApprovals() {
                 {users.map((u) => {
                   const isSelf =
                     currentUser?.username?.toLowerCase() === u.username?.toLowerCase();
+                  const isProtected =
+                    Boolean(u.primaryAdmin) ||
+                    u.username?.toLowerCase() === PRIMARY_ADMIN_USERNAME;
                   const isSelected = selectedUser?.id === u.id;
                   const count = u.studentCount ?? 0;
 
@@ -287,34 +311,50 @@ function UserApprovals() {
                         </span>
                       </td>
                       <td>
-                        <div className="action-buttons">
-                          {u.status !== "APPROVED" && (
+                        {isProtected ? (
+                          <span className="protected-badge">
+                            <Lock size={13} />
+                            Protected Primary Admin
+                          </span>
+                        ) : (
+                          <div className="action-buttons">
+                            {u.status !== "APPROVED" && (
+                              <button
+                                type="button"
+                                className="allow-btn"
+                                disabled={busyId === u.id}
+                                onClick={(e) => handleApprove(e, u)}
+                                title="Allow this account to log in"
+                              >
+                                <Check size={15} />
+                                Allow
+                              </button>
+                            )}
+
+                            {u.status !== "REJECTED" && (
+                              <button
+                                type="button"
+                                className="block-btn"
+                                disabled={busyId === u.id}
+                                onClick={(e) => handleReject(e, u)}
+                                title="Block this account"
+                              >
+                                <Ban size={15} />
+                                Block
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              className="allow-btn"
+                              className="role-toggle-btn"
                               disabled={busyId === u.id}
-                              onClick={(e) => handleApprove(e, u)}
-                              title="Allow this user to log in"
+                              onClick={(e) => handleToggleRole(e, u)}
+                              title={`Switch role to ${u.role === "ADMIN" ? "USER" : "ADMIN"}`}
                             >
-                              <Check size={15} />
-                              Allow
+                              <ArrowLeftRight size={14} />
+                              {u.role === "ADMIN" ? "Make User" : "Make Admin"}
                             </button>
-                          )}
 
-                          {!isSelf && u.status !== "REJECTED" && (
-                            <button
-                              type="button"
-                              className="block-btn"
-                              disabled={busyId === u.id}
-                              onClick={(e) => handleReject(e, u)}
-                              title="Block this user"
-                            >
-                              <Ban size={15} />
-                              Block
-                            </button>
-                          )}
-
-                          {!isSelf && (
                             <button
                               type="button"
                               className="delete-btn"
@@ -324,8 +364,8 @@ function UserApprovals() {
                             >
                               <Trash2 size={16} />
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

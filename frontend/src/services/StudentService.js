@@ -5,6 +5,8 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_URL ||
   "https://studentmanagementsystem-2ebw.onrender.com/api/students";
 
+export const PRIMARY_ADMIN_USERNAME = "vamsinaik910@gmail.com";
+
 export const HEALTH_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/health");
 export const AUTH_BASE_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/auth");
 export const ADMIN_BASE_URL = API_BASE_URL.replace(/\/api\/students\/?$/, "/api/admin/users");
@@ -179,6 +181,8 @@ export const getPendingUserCount = (signal) =>
 export const approveUser = (id) => AdminAPI.put(`/${id}/approve`);
 
 export const rejectUser = (id) => AdminAPI.put(`/${id}/reject`);
+
+export const updateUserRole = (id, role) => AdminAPI.put(`/${id}/role`, { role });
 
 export const deleteUserAccount = (id) => AdminAPI.delete(`/${id}`);
 

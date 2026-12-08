@@ -65,7 +65,8 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request) {
 
         String username = request.username().trim();
-        String role = request.role().trim().toUpperCase();
+        boolean isPrimaryAdmin = AuthTokenService.isPrimaryAdmin(username);
+        String role = isPrimaryAdmin ? "ADMIN" : request.role().trim().toUpperCase();
 
         if (appUserRepository.existsByUsernameIgnoreCase(username)) {
             throw new ResponseStatusException(
@@ -77,8 +78,9 @@ public class AuthController {
         Long maxId = appUserRepository.findMaxId();
         long nextId = (maxId == null ? 0L : maxId) + 1L;
 
-        // ADMIN accounts are approved immediately; USER accounts require Admin allow permission
-        String initialStatus = "ADMIN".equals(role) ? "APPROVED" : "PENDING";
+        // Only the primary admin (vamsinaik910@gmail.com) is auto-approved;
+        // all other new registrations require Admin permission (Allow) before logging in
+        String initialStatus = isPrimaryAdmin ? "APPROVED" : "PENDING";
 
         AppUser user = new AppUser(
                 nextId,
@@ -90,8 +92,9 @@ public class AuthController {
         AppUser saved = appUserRepository.save(user);
 
         String message = "APPROVED".equals(initialStatus)
-                ? "Admin account created! Please log in."
-                : "Account registered! Waiting for Admin permission (Allow) before you can log in.";
+                ? "Primary Admin account created! Please log in."
+                : "Account registered! Waiting for Admin (" + AuthTokenService.PRIMARY_ADMIN_USERNAME
+                        + ") to allow your account before you can log in.";
 
         return ResponseEntity.ok(Map.of(
                 "username", saved.getUsername(),
@@ -119,6 +122,14 @@ public class AuthController {
             );
         }
 
+        boolean isPrimaryAdmin = AuthTokenService.isPrimaryAdmin(user.getUsername());
+        if (isPrimaryAdmin && (!"ADMIN".equalsIgnoreCase(user.getRole())
+                || !"APPROVED".equalsIgnoreCase(user.getStatus()))) {
+            user.setRole("ADMIN");
+            user.setStatus("APPROVED");
+            user = appUserRepository.save(user);
+        }
+
         if ("PENDING".equalsIgnoreCase(user.getStatus())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -139,6 +150,7 @@ public class AuthController {
                 "username", user.getUsername(),
                 "role", user.getRole(),
                 "status", user.getStatus(),
+                "isPrimaryAdmin", isPrimaryAdmin,
                 "message", "Login successful"
         ));
     }
@@ -157,7 +169,8 @@ public class AuthController {
         }
         return ResponseEntity.ok(Map.of(
                 "username", principal.username(),
-                "role", principal.role()
+                "role", principal.role(),
+                "isPrimaryAdmin", AuthTokenService.isPrimaryAdmin(principal.username())
         ));
     }
 }

@@ -22,12 +22,12 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-function AdminRoute({ children }) {
-  const { isAuthenticated, isAdmin } = useAuth();
+function PrimaryAdminRoute({ children }) {
+  const { isAuthenticated, isPrimaryAdmin } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
-  if (!isAdmin) {
+  if (!isPrimaryAdmin) {
     return <Navigate to="/" replace />;
   }
   return children;
@@ -125,9 +125,9 @@ function App() {
               <Route
                 path="/users"
                 element={
-                  <AdminRoute>
+                  <PrimaryAdminRoute>
                     <UserApprovals />
-                  </AdminRoute>
+                  </PrimaryAdminRoute>
                 }
               />
               <Route path="/login" element={<Navigate to="/" replace />} />

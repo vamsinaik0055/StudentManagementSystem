@@ -16,6 +16,8 @@ import java.util.Base64;
 @Component
 public class AuthTokenService {
 
+    public static final String PRIMARY_ADMIN_USERNAME = "vamsinaik910@gmail.com";
+
     private static final int SALT_BYTES = 16;
     private static final int PBKDF2_ITERATIONS = 65536;
     private static final int KEY_LENGTH = 256;
@@ -23,6 +25,10 @@ public class AuthTokenService {
 
     private final SecureRandom secureRandom = new SecureRandom();
     private final byte[] jwtSecretBytes;
+
+    public static boolean isPrimaryAdmin(String username) {
+        return username != null && PRIMARY_ADMIN_USERNAME.equalsIgnoreCase(username.trim());
+    }
 
     public AuthTokenService(
             @Value("${app.auth.jwt-secret:student-management-system-jwt-secret-key-2026}") String jwtSecret) {
